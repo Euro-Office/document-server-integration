@@ -2,9 +2,6 @@
 	path = web/documentserver-example/nodejs/public/assets/document-templates
 	url = https://github.com/Euro-Office/document-templates
 	branch = main
-[submodule "web/documentserver-example/nodejs/public/assets/document-formats"]
-	path = web/documentserver-example/nodejs/public/assets/document-formats
-	url = https://github.com/Euro-Office/document-formats
 [submodule "web/documentserver-example/nodejs/public/assets/plugin-aiautofill"]
 	path = web/documentserver-example/nodejs/public/assets/plugin-aiautofill
 	url = https://github.com/Euro-Office/plugin-aiautofill.git
