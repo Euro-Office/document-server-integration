@@ -31,8 +31,6 @@
         "enable": false,
         "useforrequest": true,
         "algorithmRequest": "HS256",
-        "authorizationHeader": "Authorization",
-        "authorizationHeaderPrefix": "Bearer ",
         "secret": "euro-office-dev-jwt-secret-key-2026",
         "expiresIn": "5m",
         "downloadUrlExpiresIn": "1h"
