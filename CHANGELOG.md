@@ -1,5 +1,7 @@
 # Change Log
 
+- nodejs: use formats, languages, maxFileSize, urls to services, jwt header and prefix from document server meta
+
 ## 1.15.0
 - nodejs: added AI Auto Fill Plugin
 - php-laravel: fix custom jwt header
