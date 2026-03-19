@@ -22,6 +22,7 @@ const tokenValidator = require('./tokenValidator');
 const filesController = require('./filesController');
 const utils = require('./utils');
 const DocManager = require('../docManager');
+const documentService = require('../documentService');
 const fileUtility = require('../fileUtility');
 const users = require('../users');
 
@@ -99,7 +100,7 @@ exports.registerRoutes = function registerRoutes(app) {
         convertExts: fileUtility.getConvertExtensions(),
         editedExts,
         fillExts,
-        languages: configServer.get('languages'),
+        languages: (await documentService.config()).langObject,
         enableForgotten: configServer.get('enableForgotten'),
         editNewExts,
       });
