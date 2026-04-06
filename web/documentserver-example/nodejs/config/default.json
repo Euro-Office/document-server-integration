@@ -19,6 +19,8 @@
     "wopi": {
       "discovery": "hosting/discovery"
     },
+    "configUrl": "meta/config",
+    "formatsUrl": "meta/formats",
     "preloaderUrl": "web-apps/apps/api/documents/preload.html",
     "exampleUrl": null,
     "storageFolder": "./files",
@@ -34,7 +36,10 @@
         "expiresIn": "5m",
         "downloadUrlExpiresIn": "1h"
     },
-    "verify_peer_off": true
+    "verify_peer_off": true,
+    "languages": {
+      "aa-AA": "Test Language"
+    }
   },
   "plugins": {
     "pluginsData": []
