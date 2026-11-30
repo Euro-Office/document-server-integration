@@ -81,15 +81,18 @@
                                 <div class="samples-panel clearFix">
                                     <span>Samples</span>
                                     <% [
-                                        ['Text', 'word', ['odt', 'rtf', 'txt', 'html', 'md', 'epub', 'fb2']],
-                                        ['Spreadsheet', 'cell', ['ods', 'csv']],
-                                        ['Presentation', 'slide', ['odp']],
-                                        ['Other', 'diagram', ['vsdx']],
-                                    ].forEach(([group, type, exts]) => { %>
+                                        ['Text', 'word', [['odt', 'document-editor-odf-kitchen-sink-test.odt', 'ODF kitchen sink, 48 pages'], 'rtf', 'txt', 'html', 'md', 'epub', 'fb2']],
+                                        ['Spreadsheet', 'cell', [['ods', 'spreadsheet-editor-odf-kitchen-sink-test.ods', 'ODF kitchen sink, 30 sheets'], ['xlsx showcase', 'spreadsheet-editor-features-showcase.xlsx', 'Spreadsheet editor features showcase'], 'csv']],
+                                        ['Presentation', 'slide', [['odp', 'presentation-editor-odf-kitchen-sink-test.odp', 'ODF kitchen sink, 45 slides']]],
+                                        ['Other', 'diagram', [['vsdx', 'sample.vsdx', 'view only, Visio editor WIP']]],
+                                    ].forEach(([group, type, samples]) => { %>
                                         <div class="side-option"><%= group %></div>
                                         <div class="sample-chips">
-                                            <% exts.forEach(ext => { %>
-                                                <a class="sample-chip <%= type %> reload-page action-link" target="_blank" href="editor?fileExt=<%= ext %>&sample=true" title="Open sample .<%= ext %><%= ext === 'vsdx' ? ' (view only, Visio editor WIP)' : '' %>"><%= ext %></a>
+                                            <% samples.forEach(sample => {
+                                                const [label, file, note] = Array.isArray(sample) ? sample : [sample];
+                                                const href = file ? `editor?sampleFile=${encodeURIComponent(file)}` : `editor?fileExt=${label}&sample=true`;
+                                                const title = file ? `Open ${file} (${note})` : `Open sample .${label}`; %>
+                                                <a class="sample-chip <%= type %> reload-page action-link" target="_blank" href="<%= href %>" title="<%= title %>"><%= label %></a>
                                             <% }) %>
                                         </div>
                                     <% }) %>

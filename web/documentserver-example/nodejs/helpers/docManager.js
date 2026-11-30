@@ -143,6 +143,14 @@ DocManager.prototype.fileSizeZero = function fileSizeZero(fileName) {
   fileSystem.closeSync(fh);
 };
 
+// copy a bundled sample file to the storage path
+DocManager.prototype.createFromSample = function createFromSample(samplePath, userid, username) {
+  const fileName = this.getCorrectName(path.basename(samplePath));
+  this.copyFile(samplePath, this.storagePath(fileName));
+  this.saveFileData(fileName, userid, username);
+  return fileName;
+};
+
 // create demo document
 // eslint-disable-next-line no-unused-vars
 DocManager.prototype.createDemo = function createDemo(isSample, fileExt, userid, username, wopi) {
@@ -153,8 +161,6 @@ DocManager.prototype.createDemo = function createDemo(isSample, fileExt, userid,
   let templatePath;
   if (isSample) {
     templatePath = path.join(__dirname, '..', 'public', 'assets', 'document-templates', 'sample', demoName);
-    // samples the shared templates don't have yet
-    if (!this.existsSync(templatePath)) templatePath = path.join(__dirname, '..', 'public', 'samples', demoName);
   } else {
     // templates are organised by locale subdirectory (e.g. new/en-US/new.docx); fall back to new/default/
     const lang = this.getLang();

@@ -1275,6 +1275,15 @@ app.get('/editor', (req, res) => { // define a handler for editing document
     const userid = user.id;
     const { name } = user;
 
+    if (req.query.sampleFile) {
+      const samplePath = fileUtility.getSamplePath(req.query.sampleFile);
+      if (!samplePath) throw new Error(`Sample not found: ${req.query.sampleFile}`);
+      const fName = req.DocManager.createFromSample(samplePath, userid, name);
+      res.redirect(`${req.DocManager.getServerUrl()}/editor?mode=edit&fileName=`
+        + `${encodeURIComponent(fName)}${req.DocManager.getCustomParams()}`);
+      return;
+    }
+
     if (fileExt) {
       fileExt = fileUtility.getFileExtension(fileUtility.getFileName(fileExt), true);
       const source = fileUtility.getTemplateSource(fileExt);
