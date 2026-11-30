@@ -10,7 +10,7 @@ on:
     paths: ['web/documentserver-example/nodejs/**']
 
 env:
-  NODE_VERSION: 16
+  NODE_VERSION: 24
 
 jobs:
   lint:
@@ -33,3 +33,6 @@ jobs:
         
       - name: Code Linting
         run: npm run lint
+
+      - name: Unit Tests
+        run: npm test
