@@ -413,9 +413,12 @@
 
         var onRequestRefreshFile = function(event) {
             let xhr = new XMLHttpRequest();
+            let query = new URLSearchParams(location.search);
             xhr.open("GET", "config?fileName=" + encodeURIComponent(config.document.title) +
                 "&directUrl=" + !!config.document.directUrl +
-                "&permissions=" + encodeURIComponent(JSON.stringify(config.document.permissions)));
+                "&permissions=" + encodeURIComponent(JSON.stringify(config.document.permissions)) +
+                "&preset=" + encodeURIComponent(query.get("preset") || "") +
+                "&config=" + encodeURIComponent(query.get("config") || ""));
             xhr.send();
             xhr.onload = function () {
                 docEditor.refreshFile(JSON.parse(xhr.responseText));
@@ -438,9 +441,7 @@
             fixSize();
         };
 
-        config = {
-            <%- include("config") %>
-        };
+        config = <%- JSON.stringify(editorConfig).replace(/</g, "\\u003c") %>;
         config.events = {
             "onAppReady": onAppReady,
             "onDocumentReady": onDocumentReady,
