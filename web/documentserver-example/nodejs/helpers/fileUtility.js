@@ -17,6 +17,7 @@
  * Modified by Euro-Office contributors
  */
 
+const fileSystem = require('fs');
 const pathModule = require('path');
 const supportedFormats = require('../public/assets/document-formats/onlyoffice-docs-formats.json'); // eslint-disable-line
 
@@ -121,6 +122,14 @@ fileUtility.getTemplateSource = function getTemplateSource(ext) {
   return ['docx', 'xlsx', 'pptx'].find(
     (source) => supportedFormats.find((format) => format.name === source)?.convert.includes(ext),
   ) || null;
+};
+
+// path of a bundled sample file, null for anything that is not a plain file name in public/samples
+fileUtility.getSamplePath = function getSamplePath(name) {
+  if (typeof name !== 'string' || !name || pathModule.basename(name) !== name) return null;
+  if (name.startsWith('.') || name === 'README.md') return null;
+  const samplePath = pathModule.join(__dirname, '..', 'public', 'samples', name);
+  return fileSystem.existsSync(samplePath) ? samplePath : null;
 };
 
 // get url parameters

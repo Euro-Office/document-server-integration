@@ -28,3 +28,14 @@ test('formats with a template or no conversion path have no source', () => {
     (ext) => assert.strictEqual(fileUtility.getTemplateSource(ext), null, ext),
   );
 });
+
+test('bundled samples resolve by plain file name only', () => {
+  assert.ok(fileUtility.getSamplePath('sample.vsdx'));
+  const invalid = [
+    '../app.js', '../../package.json', 'sub/sample.vsdx', '.hidden', 'missing.odt', 'README.md',
+    '', undefined, ['sample.vsdx'],
+  ];
+  invalid.forEach(
+    (name) => assert.strictEqual(fileUtility.getSamplePath(name), null, String(name)),
+  );
+});
