@@ -158,6 +158,8 @@ DocManager.prototype.createDemo = function createDemo(isSample, fileExt, userid,
   let templatePath;
   if (isSample) {
     templatePath = path.join(__dirname, '..', 'public', 'assets', 'document-templates', 'sample', demoName);
+    // samples the shared templates don't have yet
+    if (!this.existsSync(templatePath)) templatePath = path.join(__dirname, '..', 'public', 'samples', demoName);
   } else {
     // templates are organised by locale subdirectory (e.g. new/en-US/new.docx); fall back to new/default/
     const lang = this.getLang();
