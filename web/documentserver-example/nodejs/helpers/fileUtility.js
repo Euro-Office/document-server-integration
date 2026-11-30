@@ -113,6 +113,14 @@ fileUtility.getConvertExtensions = function getConvertExtensions() {
   ).reduce((extensions, format) => [...extensions, format.name], []);
 };
 
+// the bundled template to convert from when there is no template in the given extension
+fileUtility.getTemplateSource = function getTemplateSource(ext) {
+  if (['docx', 'xlsx', 'pptx', 'pdf'].includes(ext)) return null;
+  return ['docx', 'xlsx', 'pptx'].find(
+    (source) => supportedFormats.find((format) => format.name === source)?.convert.includes(ext),
+  ) || null;
+};
+
 // get url parameters
 // eslint-disable-next-line no-unused-vars
 const getUrlParams = function getUrlParams(url) {

@@ -78,6 +78,22 @@
                                     </label>
                                 </div>
 
+                                <div class="samples-panel clearFix">
+                                    <span>Samples</span>
+                                    <% [
+                                        ['Text', 'word', ['odt', 'rtf', 'txt', 'html', 'md', 'epub', 'fb2']],
+                                        ['Spreadsheet', 'cell', ['ods', 'csv']],
+                                        ['Presentation', 'slide', ['odp']],
+                                    ].forEach(([group, type, exts]) => { %>
+                                        <div class="side-option"><%= group %></div>
+                                        <div class="sample-chips">
+                                            <% exts.forEach(ext => { %>
+                                                <a class="sample-chip <%= type %> reload-page action-link" target="_blank" href="editor?fileExt=<%= ext %>&sample=true" title="Open sample .<%= ext %><%= ext === 'vsdx' ? ' (view only, Visio editor WIP)' : '' %>"><%= ext %></a>
+                                            <% }) %>
+                                        </div>
+                                    <% }) %>
+                                </div>
+
                                 <div class="upload-panel clearFix">
                                     <a class="file-upload">Upload file
                                         <input type="file" id="fileupload" name="uploadedFile" data-url="upload" />
