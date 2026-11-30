@@ -3,6 +3,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
 const fileUtility = require('../helpers/fileUtility');
 
 test('formats without a template convert from the bundled template of their type', () => {
@@ -38,4 +40,11 @@ test('bundled samples resolve by plain file name only', () => {
   invalid.forEach(
     (name) => assert.strictEqual(fileUtility.getSamplePath(name), null, String(name)),
   );
+});
+
+test('every sample chip on the index page opens a bundled file', () => {
+  const index = fs.readFileSync(path.join(__dirname, '..', 'views', 'index.ejs'), 'utf8');
+  const files = [...index.matchAll(/\['[^']+', '([^']+\.\w+)'/g)].map((match) => match[1]);
+  assert.ok(files.length >= 12, `found ${files.length} chips`);
+  files.forEach((name) => assert.ok(fileUtility.getSamplePath(name), name));
 });
