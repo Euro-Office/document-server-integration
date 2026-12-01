@@ -812,7 +812,8 @@ footer table tr td:first-child {
     padding-right: 52px;
 }
 
-.clear-all {
+.clear-all,
+.dev-settings-button {
     display: inline-block;
     width: 100px;
     padding: 2px;
@@ -872,7 +873,8 @@ footer table tr td:first-child {
     padding-top: 10px;
 }
 
-.user-block-table td select {
+.user-block-table td select,
+.user-block-table td textarea {
     border: 1px solid #D0D5DA;
     box-sizing: border-box;
     border-radius: 3px;
@@ -880,6 +882,68 @@ footer table tr td:first-child {
     margin-top: 5px;
     padding: 2px 5px;
     width: 100%;
+}
+
+.user-block-table td textarea {
+    cursor: text;
+    font-family: monospace;
+    resize: vertical;
+}
+
+.user-block-table td textarea.invalid {
+    border-color: #CB0000;
+}
+
+.user-block-table td select:disabled {
+    cursor: default;
+}
+
+.dev-settings summary {
+    cursor: pointer;
+}
+
+.dev-settings[open] summary {
+    margin-bottom: 5px;
+}
+
+.dev-settings select,
+.dev-settings textarea {
+    display: block;
+    margin-bottom: 10px;
+}
+
+.dev-settings-badge {
+    background-color: #0082C9;
+    border-radius: 8px;
+    color: #FFFFFF;
+    font-size: 10px;
+    margin-left: 5px;
+    padding: 0 6px;
+    white-space: nowrap;
+}
+
+.dev-settings-badge[hidden] {
+    display: none;
+}
+
+.dev-settings-error {
+    color: #CB0000;
+    font-size: 11px;
+    margin: -8px 0 10px;
+}
+
+.dev-settings-error:empty {
+    display: none;
+}
+
+.dev-settings-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.dev-settings-actions .dev-settings-button {
+    flex: 1;
+    width: auto;
 }
 
 .icon-action {

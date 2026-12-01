@@ -33,6 +33,7 @@ const { emitWarning } = require('process');
 const DocManager = require('./helpers/docManager');
 const documentService = require('./helpers/documentService');
 const fileUtility = require('./helpers/fileUtility');
+const { applyOverrides } = require('./helpers/presets');
 const wopiApp = require('./helpers/wopi/wopiRouting');
 const users = require('./helpers/users');
 const dataAutofill = require('./config/data.json');
@@ -1245,6 +1246,8 @@ app.get('/config', async (req, res) => {
       data.document.directUrl = req.DocManager.getDownloadUrl(fileName);
     }
 
+    applyOverrides(data, req.query);
+
     if (cfgSignatureEnable) {
       // sign token with given data using signature secret
       data.token = jwt.sign(data, cfgSignatureSecret, { expiresIn: cfgSignatureSecretExpiresIn });
@@ -1485,38 +1488,39 @@ app.get('/editor', (req, res) => { // define a handler for editing document
       usersInfo,
     };
 
-    if (cfgSignatureEnable) {
-      app.render('config', argss, (err, html) => { // render a config template with the parameters specified
-        if (err) {
-          console.log(err);
-        } else {
-          // sign token with given data using signature secret
-          argss.editor.token = jwt.sign(
-            JSON.parse(`{${html}}`),
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-          argss.dataInsertImage.token = jwt.sign(
-            argss.dataInsertImage,
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-          argss.dataDocument.token = jwt.sign(
-            argss.dataDocument,
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-          argss.dataSpreadsheet.token = jwt.sign(
-            argss.dataSpreadsheet,
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-        }
-        res.render('editor', argss); // render the editor template with the parameters specified
-      });
-    } else {
-      res.render('editor', argss);
-    }
+    app.render('config', argss, (err, html) => { // render a config template with the parameters specified
+      if (err) {
+        console.log(err);
+        res.status(500);
+        res.render('error', { message: `Server error: ${err.message}` });
+        return;
+      }
+      argss.editorConfig = applyOverrides(JSON.parse(`{${html}}`), req.query);
+      if (cfgSignatureEnable) {
+        // sign token with given data using signature secret
+        argss.editorConfig.token = jwt.sign(
+          argss.editorConfig,
+          cfgSignatureSecret,
+          { expiresIn: cfgSignatureSecretExpiresIn },
+        );
+        argss.dataInsertImage.token = jwt.sign(
+          argss.dataInsertImage,
+          cfgSignatureSecret,
+          { expiresIn: cfgSignatureSecretExpiresIn },
+        );
+        argss.dataDocument.token = jwt.sign(
+          argss.dataDocument,
+          cfgSignatureSecret,
+          { expiresIn: cfgSignatureSecretExpiresIn },
+        );
+        argss.dataSpreadsheet.token = jwt.sign(
+          argss.dataSpreadsheet,
+          cfgSignatureSecret,
+          { expiresIn: cfgSignatureSecretExpiresIn },
+        );
+      }
+      res.render('editor', argss); // render the editor template with the parameters specified
+    });
   } catch (ex) {
     console.log(ex);
     res.status(500);
