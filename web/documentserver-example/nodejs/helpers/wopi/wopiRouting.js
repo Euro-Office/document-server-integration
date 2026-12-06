@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 const config = require('config');
@@ -127,7 +128,7 @@ exports.registerRoutes = function registerRoutes(app) {
     try {
       req.DocManager = new DocManager(req, res);
 
-      let fileName = req.DocManager.getCorrectName(req.params.id);
+      let fileName = req.params.id;
       const fileExt = fileUtility.getFileExtension(fileName, true); // get the file extension from the request
       const user = users.getUser(req.query.userid); // get a user by the id
 
@@ -135,7 +136,7 @@ exports.registerRoutes = function registerRoutes(app) {
       const action = await utils.getAction(req.DocManager, fileExt, req.query.action);
 
       if (action && req.query.action === 'editnew') {
-        fileName = req.DocManager.requestEditnew(req, fileName, user);
+        fileName = req.DocManager.requestEditnew(req, req.DocManager.getCorrectName(fileName), user);
       }
 
       // render wopiAction template with the parameters specified
@@ -145,7 +146,7 @@ exports.registerRoutes = function registerRoutes(app) {
           req.DocManager.getServerUrl(true),
           req.DocManager.curUserHostAddress(),
           action,
-          req.params.id,
+          fileName,
         ),
         token: 'test',
         tokenTtl: Date.now() + 1000 * 60 * 60 * 10,
