@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Euro-Office contributors
+
+name: Node.js tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/documentserver-example/nodejs/**', '.github/workflows/test-nodejs.yml']
+  pull_request:
+    branches: [main]
+    paths: ['web/documentserver-example/nodejs/**', '.github/workflows/test-nodejs.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./web/documentserver-example/nodejs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test

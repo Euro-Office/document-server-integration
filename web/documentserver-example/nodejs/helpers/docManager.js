@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 const path = require('path');
@@ -170,6 +171,7 @@ DocManager.prototype.createDemo = function createDemo(isSample, fileExt, userid,
 
 // save file data to the file
 DocManager.prototype.saveFileData = function saveFileData(fileName, userid, username, userAddress) {
+  const name = fileUtility.getFileName(fileName);
   let address = userAddress;
   if (!address) {
     address = this.curUserHostAddress(); // get current user host address
@@ -186,13 +188,13 @@ DocManager.prototype.saveFileData = function saveFileData(fileName, userid, user
   this.createDirectory(fileInfo); // create a new history directory if it doesn't exist
 
   // write all the file information to a new txt file
-  fileSystem.writeFileSync(path.join(fileInfo, `${fileName}.txt`), `${dateFormat},${userid},${username}`);
+  fileSystem.writeFileSync(path.join(fileInfo, `${name}.txt`), `${dateFormat},${userid},${username}`);
 };
 
 // get file data
 DocManager.prototype.getFileData = function getFileData(fileName, userAddress) {
   // get the path to the file with file information
-  const history = path.join(this.historyPath(fileName, userAddress, true), `${fileName}.txt`);
+  const history = path.join(this.historyPath(fileName, userAddress, true), `${fileUtility.getFileName(fileName)}.txt`);
   if (!this.existsSync(history)) { // if such a file doesn't exist
     return ['2017-01-01', 'uid-1', 'John Smith']; // return default information
   }
@@ -282,17 +284,18 @@ DocManager.prototype.storagePath = function storagePath(fileName, userAddress) {
 
 // get the path to the forcesaved file version
 DocManager.prototype.forcesavePath = function forcesavePath(fileName, userAddress, create) {
+  const name = fileUtility.getFileName(fileName); // keep the path inside the user's storage folder
   let directory = this.storageRootPath(userAddress);
   if (!this.existsSync(directory)) { // the directory with host address doesn't exist
     return '';
   }
-  directory = path.join(directory, `${fileName}-history`); // get the path to the history of the given file
+  directory = path.join(directory, `${name}-history`); // get the path to the history of the given file
   // the history directory doesn't exist and we are not supposed to create it
   if (!create && !this.existsSync(directory)) {
     return '';
   }
   this.createDirectory(directory); // create history directory if it doesn't exist
-  directory = path.join(directory, fileName); // and get the path to the given file
+  directory = path.join(directory, name); // and get the path to the given file
   if (!create && !this.existsSync(directory)) {
     return '';
   }
@@ -305,7 +308,8 @@ DocManager.prototype.historyPath = function historyPath(fileName, userAddress, c
   if (!this.existsSync(directory)) {
     return '';
   }
-  directory = path.join(directory, `${fileName}-history`);
+  // the same file name as storagePath, so the history stays inside the user's storage folder
+  directory = path.join(directory, `${fileUtility.getFileName(fileName)}-history`);
   if (!create && !this.existsSync(path.join(directory, '1'))) {
     return '';
   }

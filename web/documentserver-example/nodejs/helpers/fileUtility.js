@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 const pathModule = require('path');
@@ -41,6 +42,7 @@ fileUtility.getFileName = function getFileName(path, withoutExtension) {
   if (!path) return '';
 
   const fileName = pathModule.basename(path); // get the file name from the last part of the path
+  if (fileName === '.' || fileName === '..') return ''; // these name a folder, not a file
 
   // get file name without extension
   if (withoutExtension) {

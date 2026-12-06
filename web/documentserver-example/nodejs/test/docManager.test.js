@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Euro-Office contributors
+
+const { test, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'docmanager-test-'));
+const storage = path.join(tmp, 'storage');
+fs.mkdirSync(storage);
+process.env.NODE_CONFIG = JSON.stringify({ server: { storageFolder: storage } });
+const DocManager = require('../helpers/docManager'); // eslint-disable-line global-require
+
+const userFolder = path.join(storage, '127.0.0.1');
+const docManager = (id) => new DocManager({
+  headers: {}, connection: { remoteAddress: '127.0.0.1' }, params: { id }, query: {},
+}, {});
+const user = { id: 'uid-1', name: 'John Smith' };
+const isInside = (folder, p) => {
+  const relative = path.relative(folder, p);
+  return !relative.startsWith('..') && !path.isAbsolute(relative);
+};
+const names = ['../../outside.docx', '../outside.docx', 'a/../../b.docx', '..', '.', 'a/..', '../..', ''];
+
+after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+test('storage paths resolve inside the user storage folder', () => {
+  const dm = docManager();
+  names.forEach((name) => {
+    const p = dm.storagePath(name);
+    assert.equal(isInside(userFolder, p), true, `${name} -> ${p}`);
+  });
+});
+
+test('history paths resolve inside the user storage folder', () => {
+  const dm = docManager();
+  dm.storagePath(''); // create the user folder
+  names.forEach((name) => {
+    [dm.historyPath(name, undefined, true), dm.forcesavePath(name, undefined, true)].forEach((p) => {
+      assert.equal(isInside(userFolder, path.dirname(p)), true, `${name} -> ${p}`);
+    });
+  });
+});
+
+test('removing a file only deletes inside the user storage folder', () => {
+  const dm = docManager();
+  fs.writeFileSync(dm.storagePath('doc.docx'), 'content');
+  const outside = path.join(tmp, 'doc.docx-history');
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, 'keep.txt'), 'keep');
+
+  dm.fileRemove('../../doc.docx');
+
+  assert.equal(fs.existsSync(path.join(outside, 'keep.txt')), true);
+  assert.equal(fs.existsSync(path.join(userFolder, 'doc.docx')), false);
+});
+
+test('file data is stored inside the history folder', () => {
+  const dm = docManager();
+  fs.writeFileSync(dm.storagePath('data.docx'), 'content');
+  dm.saveFileData('../../data.docx', user.id, user.name);
+
+  assert.equal(fs.existsSync(path.join(userFolder, 'data.docx-history', 'data.docx.txt')), true);
+  assert.deepEqual(dm.getFileData('../../data.docx').slice(1), [user.id, user.name]);
+});
