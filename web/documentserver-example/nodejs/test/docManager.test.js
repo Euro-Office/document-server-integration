@@ -65,3 +65,22 @@ test('file data is stored inside the history folder', () => {
   assert.equal(fs.existsSync(path.join(userFolder, 'data.docx-history', 'data.docx.txt')), true);
   assert.deepEqual(dm.getFileData('../../data.docx').slice(1), [user.id, user.name]);
 });
+
+test('editnew keeps an existing file and creates a new one', () => {
+  const dm = docManager('report.docx');
+  fs.writeFileSync(dm.storagePath('report.docx'), 'content');
+  const fileName = dm.getCorrectName('report.docx');
+
+  assert.equal(dm.requestEditnew(dm.req, fileName, user), 'report (1).docx');
+  assert.equal(fs.readFileSync(path.join(userFolder, 'report.docx'), 'utf8'), 'content');
+  assert.equal(fs.statSync(path.join(userFolder, 'report (1).docx')).size, 0);
+});
+
+test('a repeated editnew request reuses its empty file', () => {
+  const dm = docManager('new.docx');
+  assert.equal(dm.requestEditnew(dm.req, dm.getCorrectName('new.docx'), user), 'new.docx');
+
+  assert.equal(dm.requestEditnew(dm.req, dm.getCorrectName('new.docx'), user), 'new.docx');
+  const created = fs.readdirSync(userFolder).filter((f) => f.startsWith('new')).sort();
+  assert.deepEqual(created, ['new.docx', 'new.docx-history']);
+});

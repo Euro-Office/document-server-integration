@@ -117,9 +117,11 @@ DocManager.prototype.getCorrectName = function getCorrectName(fileName, userAddr
 // processes a request editnew
 DocManager.prototype.requestEditnew = function requestEditnew(req, fileName, user) {
   let correctName = fileName;
-  if (req.params.id !== fileName) { // processes a repeated request editnew
-    this.fileRemove(req.params.id);
-    correctName = this.getCorrectName(req.params.id);
+  const requestedPath = this.storagePath(req.params.id);
+  const requested = fileSystem.statSync(requestedPath, { throwIfNoEntry: false });
+  // a repeated request reuses the empty file created by the first one, any other file is kept
+  if (requested && requested.isFile() && requested.size === 0) {
+    correctName = path.basename(requestedPath);
   }
   this.fileSizeZero(correctName);
   this.saveFileData(correctName, user.id, user.name);
