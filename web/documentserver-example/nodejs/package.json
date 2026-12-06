@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node ./bin/www",
     "lint": "eslint .",
+    "test": "node --test --test-force-exit",
     "lint:fix": "eslint --fix ."
   },
   "bin": "bin/www",
