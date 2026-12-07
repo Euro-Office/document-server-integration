@@ -813,7 +813,7 @@ app.put('/restore', async (req, res) => { // define a handler for restore file v
     }
     const key = req.DocManager.getKey(fileName);
     const filePath = req.DocManager.storagePath(fileName, userAddress);
-    const historyPath = req.DocManager.historyPath(fileName, userAddress);
+    const historyPath = req.DocManager.historyPath(fileName, userAddress, true);
     const newVersion = req.DocManager.countVersion(historyPath) + 1;
     const newVersionPath = path.join(`${historyPath}`, `${newVersion}`);
     if (url) {
@@ -833,7 +833,7 @@ app.put('/restore', async (req, res) => { // define a handler for restore file v
         }
         const { status, data } = fetched || {};
         if (status === 200 && data) {
-          req.DocManager.createDirectory(newVersionPath);
+          fileSystem.mkdirSync(newVersionPath, { recursive: true }); // a file without history gets its folder here
           req.DocManager.copyFile(
             filePath,
             path.join(`${newVersionPath}`, `prev${fileUtility.getFileExtension(fileName)}`),

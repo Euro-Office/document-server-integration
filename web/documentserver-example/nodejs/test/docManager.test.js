@@ -93,6 +93,10 @@ test('a repeated editnew request reuses its empty file', () => {
   assert.deepEqual(created, ['new.docx', 'new.docx-history']);
 });
 
+test('version paths need a user storage folder', () => {
+  assert.throws(() => docManager().versionPath('doc.docx', 'unknown-user', 1));
+});
+
 test('a closed response closes the file it was sent from', async () => {
   const filePath = path.join(tmp, 'large.docx');
   fs.writeFileSync(filePath, Buffer.alloc(4 * 1024 * 1024));
