@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 // connect the necessary packages and modules
@@ -294,6 +295,10 @@ app.get('/history', (req, res) => {
   const { file } = req.query;
   let Path = '';
 
+  if (!/^\d+$/.test(ver)) {
+    res.sendStatus(400);
+    return;
+  }
   if (file.includes('diff')) {
     Path = req.DocManager.diffPath(fileName, userAddress, ver);
   } else if (file.includes('prev')) {
@@ -856,7 +861,7 @@ app.put('/restore', async (req, res) => { // define a handler for restore file v
       }
     } else {
       const versionPath = path.join(`${historyPath}`, `${version}`, `prev${fileUtility.getFileExtension(fileName)}`);
-      if (fileSystem.existsSync(versionPath)) {
+      if (/^\d+$/.test(`${version}`) && fileSystem.existsSync(versionPath)) {
         req.DocManager.createDirectory(newVersionPath);
         req.DocManager.copyFile(
           filePath,
