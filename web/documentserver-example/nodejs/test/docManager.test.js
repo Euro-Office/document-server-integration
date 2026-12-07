@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Euro-Office contributors
 
-const { test, after } = require('node:test');
+const { test, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { Writable } = require('node:stream');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'docmanager-test-'));
 const storage = path.join(tmp, 'storage');
@@ -90,4 +91,21 @@ test('a repeated editnew request reuses its empty file', () => {
   assert.equal(dm.requestEditnew(dm.req, dm.getCorrectName('new.docx'), user), 'new.docx');
   const created = fs.readdirSync(userFolder).filter((f) => f.startsWith('new')).sort();
   assert.deepEqual(created, ['new.docx', 'new.docx-history']);
+});
+
+test('a closed response closes the file it was sent from', async () => {
+  const filePath = path.join(tmp, 'large.docx');
+  fs.writeFileSync(filePath, Buffer.alloc(4 * 1024 * 1024));
+  const res = Object.assign(new Writable({ highWaterMark: 1, write() {} }), { setHeader() {} });
+  const createReadStream = mock.method(fs, 'createReadStream');
+  new DocManager({}, res).sendFile(filePath, 'large.docx');
+  const file = createReadStream.mock.calls[0].result;
+  createReadStream.mock.restore();
+
+  res.destroy();
+  const closed = await Promise.race([
+    new Promise((resolve) => { file.on('close', () => resolve(true)); }),
+    new Promise((resolve) => { setTimeout(() => resolve(false), 1000); }),
+  ]);
+  assert.equal(closed, true);
 });

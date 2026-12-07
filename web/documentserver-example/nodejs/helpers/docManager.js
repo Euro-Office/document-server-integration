@@ -19,6 +19,7 @@
 
 const path = require('path');
 const fileSystem = require('fs');
+const { pipeline } = require('stream');
 const jwt = require('jsonwebtoken');
 const mime = require('mime');
 const configServer = require('config').get('server');
@@ -417,7 +418,7 @@ DocManager.prototype.sendFile = function sendFile(filePath, downloadName) {
   this.res.setHeader('Content-Length', stat.size);
   this.res.setHeader('Content-Type', mime.getType(filePath) || 'application/octet-stream');
   this.res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}`);
-  fileSystem.createReadStream(filePath).on('error', () => this.res.destroy()).pipe(this.res);
+  pipeline(fileSystem.createReadStream(filePath), this.res, () => {}); // closes both streams when either ends
 };
 
 // copy file
