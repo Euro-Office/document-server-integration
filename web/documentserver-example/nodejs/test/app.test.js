@@ -12,15 +12,23 @@ const storage = fs.mkdtempSync(path.join(os.tmpdir(), 'app-test-'));
 const userFolder = path.join(storage, 'tester');
 const headers = { 'X-Forwarded-For': 'tester' };
 
+const listen = (server) => new Promise((resolve) => {
+  server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`));
+});
+
+let fileHost;
+let fileHostUrl;
 let example;
 let base;
 
 before(async () => {
-  process.env.NODE_CONFIG = JSON.stringify({ server: { appName: 'test', storageFolder: storage } });
-  example = http.createServer(require('../app')); // eslint-disable-line global-require
-  base = await new Promise((resolve) => {
-    example.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${example.address().port}`));
+  fileHost = http.createServer((req, res) => res.end('fetched'));
+  fileHostUrl = await listen(fileHost);
+  process.env.NODE_CONFIG = JSON.stringify({
+    server: { appName: 'test', storageFolder: storage, allowedFileHosts: [fileHostUrl] },
   });
+  example = http.createServer(require('../app')); // eslint-disable-line global-require
+  base = await listen(example);
   fs.mkdirSync(path.join(userFolder, 'doc.docx-history', '1'), { recursive: true });
   fs.writeFileSync(path.join(userFolder, 'doc.docx'), 'current');
   fs.writeFileSync(path.join(userFolder, 'doc.docx-history', '1', 'prev.docx'), 'version 1');
@@ -30,6 +38,7 @@ before(async () => {
 after(() => {
   example.closeAllConnections();
   example.close();
+  fileHost.close();
   fs.rmSync(storage, { recursive: true, force: true });
 });
 
@@ -49,13 +58,35 @@ test('history only serves numbered versions', async () => {
   assert.equal((await fetch(`${url}..`)).status, 400);
 });
 
-test('restore only accepts numbered versions', async () => {
-  const restore = (version) => fetch(`${base}/restore`, {
-    method: 'PUT',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileName: 'doc.docx', version }),
-  }).then((res) => res.json());
+const restore = (version, fileName = 'doc.docx', url = undefined) => fetch(`${base}/restore`, {
+  method: 'PUT',
+  headers: { ...headers, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ fileName, version, url }),
+}).then((res) => res.json());
 
+test('restore from a url keeps the previous content in the history folder', async () => {
+  fs.writeFileSync(path.join(userFolder, 'fresh.docx'), 'fresh');
+
+  assert.equal((await restore(undefined, 'fresh.docx', `${fileHostUrl}/fresh.docx`)).success, true);
+  assert.equal(fs.readFileSync(path.join(userFolder, 'fresh.docx'), 'utf8'), 'fetched');
+  assert.equal(fs.readFileSync(path.join(userFolder, 'fresh.docx-history', '1', 'prev.docx'), 'utf8'), 'fresh');
+});
+
+test('restore of a file without history reads only its own history folder', async () => {
+  fs.writeFileSync(path.join(userFolder, 'single.docx'), 'single');
+  fs.mkdirSync(path.join(storage, '1'));
+  fs.writeFileSync(path.join(storage, '1', 'prev.docx'), 'other');
+  const cwd = process.cwd();
+  process.chdir(storage);
+  try {
+    assert.equal((await restore(1, 'single.docx')).success, false);
+  } finally {
+    process.chdir(cwd);
+  }
+  assert.equal(fs.readFileSync(path.join(userFolder, 'single.docx'), 'utf8'), 'single');
+});
+
+test('restore only accepts numbered versions', async () => {
   assert.equal((await restore('..')).success, false);
   assert.equal(fs.readFileSync(path.join(userFolder, 'doc.docx'), 'utf8'), 'current');
   assert.equal((await restore(1)).success, true);

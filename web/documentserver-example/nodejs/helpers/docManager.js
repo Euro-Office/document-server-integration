@@ -325,6 +325,7 @@ DocManager.prototype.versionPath = function versionPath(fileName, userAddress, v
   if (!/^\d+$/.test(`${version}`)) throw new Error('Version must be a number');
   // get the path to the history of a given file or create it if it doesn't exist
   const historyPath = this.historyPath(fileName, userAddress, true);
+  if (historyPath === '') throw new Error('The user has no storage folder');
   return path.join(historyPath, `${version}`);
 };
 
