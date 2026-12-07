@@ -99,3 +99,9 @@ test('restore only accepts numbered versions', async () => {
   assert.equal((await restore(1)).success, true);
   assert.equal(fs.readFileSync(path.join(userFolder, 'doc.docx'), 'utf8'), 'version 1');
 });
+
+test('restore answers a file name it cannot use without stopping the server', async () => {
+  assert.equal((await restore(1, 'a\0b.docx')).success, false);
+  assert.equal((await restore(1, ['doc.docx'])).success, false);
+  assert.equal((await fetch(`${base}/download?useraddress=tester&fileName=doc.docx`)).status, 200);
+});
