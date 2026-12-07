@@ -20,7 +20,7 @@ const docManager = (id) => new DocManager({
 const user = { id: 'uid-1', name: 'John Smith' };
 const isInside = (folder, p) => {
   const relative = path.relative(folder, p);
-  return !relative.startsWith('..') && !path.isAbsolute(relative);
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 const names = ['../../outside.docx', '../outside.docx', 'a/../../b.docx', '..', '.', 'a/..', '../..', ''];
 
@@ -31,6 +31,13 @@ test('storage paths resolve inside the user storage folder', () => {
   names.forEach((name) => {
     const p = dm.storagePath(name);
     assert.equal(isInside(userFolder, p), true, `${name} -> ${p}`);
+  });
+});
+
+test('every user address gets a folder inside the storage folder', () => {
+  ['.', '..', '...', '../..', '127.0.0.1'].forEach((address) => {
+    const folder = docManager().storageRootPath(address);
+    assert.equal(isInside(storage, folder) && path.relative(storage, folder) !== '', true, `${address} -> ${folder}`);
   });
 });
 

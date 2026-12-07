@@ -401,7 +401,8 @@ DocManager.prototype.curUserHostAddress = function curUserHostAddress(userAddres
     address = this.req.headers['x-forwarded-for'] || this.req.connection.remoteAddress;
   }
 
-  return address.replace(/[^0-9a-zA-Z.=]/g, '_');
+  const folder = address.replace(/[^0-9a-zA-Z.=]/g, '_');
+  return /^\.+$/.test(folder) ? '_' : folder; // a name of only dots is not a folder of its own
 };
 
 // copy file
