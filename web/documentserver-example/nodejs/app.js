@@ -798,74 +798,81 @@ app.post('/reference', (req, res) => { // define a handler for renaming file
 app.put('/restore', async (req, res) => { // define a handler for restore file version
   const { fileName, version, url } = req.body;
   const result = {};
-  if (fileName) {
-    req.DocManager = new DocManager(req, res);
-    const userAddress = req.DocManager.curUserHostAddress();
-    // getKey stats the stored file; a request naming one that is not there would
-    // otherwise throw out of this async handler and take the process down.
-    const stored = fileSystem.statSync(req.DocManager.storagePath(fileName, userAddress), { throwIfNoEntry: false });
-    if (!stored || !stored.isFile()) {
-      result.success = false;
-      result.error = 'File not found';
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.write(JSON.stringify(result));
-      res.end();
-      return;
-    }
-    const key = req.DocManager.getKey(fileName);
-    const filePath = req.DocManager.storagePath(fileName, userAddress);
-    const historyPath = req.DocManager.historyPath(fileName, userAddress, true);
-    const newVersion = req.DocManager.countVersion(historyPath) + 1;
-    const newVersionPath = path.join(`${historyPath}`, `${newVersion}`);
-    if (url) {
-      // The address comes from the request and what it returns is written over the
-      // document, so it is held to the same rule as /create.
-      const fetchUrl = getAllowedFetchUrl(url);
-      if (!fetchUrl) {
+  try {
+    if (fileName) {
+      req.DocManager = new DocManager(req, res);
+      const userAddress = req.DocManager.curUserHostAddress();
+      // getKey stats the stored file; a request naming one that is not there would
+      // otherwise throw out of this async handler and take the process down.
+      const stored = fileSystem.statSync(req.DocManager.storagePath(fileName, userAddress), { throwIfNoEntry: false });
+      if (!stored || !stored.isFile()) {
         result.success = false;
-        result.error = 'Document url is not allowed';
-      } else {
-        // A fetch that fails rejects, and an unhandled rejection ends the process.
-        let fetched = null;
-        try {
-          fetched = await urllib.request(fetchUrl, { method: 'GET', followRedirect: false, timeout: 30000 });
-        } catch (err) {
-          fetched = null;
+        result.error = 'File not found';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.write(JSON.stringify(result));
+        res.end();
+        return;
+      }
+      const key = req.DocManager.getKey(fileName);
+      const filePath = req.DocManager.storagePath(fileName, userAddress);
+      const historyPath = req.DocManager.historyPath(fileName, userAddress, true);
+      const newVersion = req.DocManager.countVersion(historyPath) + 1;
+      const newVersionPath = path.join(`${historyPath}`, `${newVersion}`);
+      if (url) {
+        // The address comes from the request and what it returns is written over the
+        // document, so it is held to the same rule as /create.
+        const fetchUrl = getAllowedFetchUrl(url);
+        if (!fetchUrl) {
+          result.success = false;
+          result.error = 'Document url is not allowed';
+        } else {
+          // A fetch that fails rejects, and an unhandled rejection ends the process.
+          let fetched = null;
+          try {
+            fetched = await urllib.request(fetchUrl, { method: 'GET', followRedirect: false, timeout: 30000 });
+          } catch (err) {
+            fetched = null;
+          }
+          const { status, data } = fetched || {};
+          if (status === 200 && data) {
+            fileSystem.mkdirSync(newVersionPath, { recursive: true }); // a file without history gets its folder here
+            req.DocManager.copyFile(
+              filePath,
+              path.join(`${newVersionPath}`, `prev${fileUtility.getFileExtension(fileName)}`),
+            );
+            fileSystem.writeFileSync(path.join(`${newVersionPath}`, 'key.txt'), key);
+            fileSystem.writeFileSync(filePath, data);
+            result.success = true;
+          } else {
+            result.success = false;
+            result.error = fetched ? `Document editing service returned status: ${status}` : 'Document download failed';
+          }
         }
-        const { status, data } = fetched || {};
-        if (status === 200 && data) {
-          fileSystem.mkdirSync(newVersionPath, { recursive: true }); // a file without history gets its folder here
+      } else {
+        const versionPath = path.join(`${historyPath}`, `${version}`, `prev${fileUtility.getFileExtension(fileName)}`);
+        if (/^\d+$/.test(`${version}`) && fileSystem.existsSync(versionPath)) {
+          req.DocManager.createDirectory(newVersionPath);
           req.DocManager.copyFile(
             filePath,
             path.join(`${newVersionPath}`, `prev${fileUtility.getFileExtension(fileName)}`),
           );
           fileSystem.writeFileSync(path.join(`${newVersionPath}`, 'key.txt'), key);
-          fileSystem.writeFileSync(filePath, data);
+          req.DocManager.copyFile(versionPath, filePath);
           result.success = true;
         } else {
           result.success = false;
-          result.error = fetched ? `Document editing service returned status: ${status}` : 'Document download failed';
+          result.error = 'Version path does not exists';
         }
       }
     } else {
-      const versionPath = path.join(`${historyPath}`, `${version}`, `prev${fileUtility.getFileExtension(fileName)}`);
-      if (/^\d+$/.test(`${version}`) && fileSystem.existsSync(versionPath)) {
-        req.DocManager.createDirectory(newVersionPath);
-        req.DocManager.copyFile(
-          filePath,
-          path.join(`${newVersionPath}`, `prev${fileUtility.getFileExtension(fileName)}`),
-        );
-        fileSystem.writeFileSync(path.join(`${newVersionPath}`, 'key.txt'), key);
-        req.DocManager.copyFile(versionPath, filePath);
-        result.success = true;
-      } else {
-        result.success = false;
-        result.error = 'Version path does not exists';
-      }
+      result.success = false;
+      result.error = 'Filename is empty';
     }
-  } else {
+  } catch (err) {
+    // a file name that is no usable path (not a string, a NUL byte) throws, which would end the process
+    console.log(err);
     result.success = false;
-    result.error = 'Filename is empty';
+    result.error = 'File not found';
   }
 
   res.writeHead(200, { 'Content-Type': 'application/json' });
