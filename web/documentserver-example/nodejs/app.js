@@ -803,7 +803,8 @@ app.put('/restore', async (req, res) => { // define a handler for restore file v
     const userAddress = req.DocManager.curUserHostAddress();
     // getKey stats the stored file; a request naming one that is not there would
     // otherwise throw out of this async handler and take the process down.
-    if (!req.DocManager.existsSync(req.DocManager.storagePath(fileName, userAddress))) {
+    const stored = fileSystem.statSync(req.DocManager.storagePath(fileName, userAddress), { throwIfNoEntry: false });
+    if (!stored || !stored.isFile()) {
       result.success = false;
       result.error = 'File not found';
       res.writeHead(200, { 'Content-Type': 'application/json' });

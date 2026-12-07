@@ -62,7 +62,14 @@ const restore = (version, fileName = 'doc.docx', url = undefined) => fetch(`${ba
   method: 'PUT',
   headers: { ...headers, 'Content-Type': 'application/json' },
   body: JSON.stringify({ fileName, version, url }),
+  signal: AbortSignal.timeout(5000),
 }).then((res) => res.json());
+
+test('restore only accepts a stored file', async () => {
+  assert.equal((await restore(undefined, '..', `${fileHostUrl}/doc.docx`)).error, 'File not found');
+  assert.equal((await restore(undefined, '', `${fileHostUrl}/doc.docx`)).success, false);
+  assert.equal(fs.readFileSync(path.join(userFolder, 'doc.docx'), 'utf8'), 'current');
+});
 
 test('restore from a url keeps the previous content in the history folder', async () => {
   fs.writeFileSync(path.join(userFolder, 'fresh.docx'), 'fresh');
