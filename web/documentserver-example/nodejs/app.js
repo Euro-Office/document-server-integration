@@ -248,14 +248,7 @@ app.get('/download', (req, res) => { // define a handler for downloading files
     filePath = req.DocManager.storagePath(fileName, userAddress); // or to the original document
   }
 
-  // add headers to the response to specify the page parameters
-  res.setHeader('Content-Length', fileSystem.statSync(filePath).size);
-  res.setHeader('Content-Type', mime.getType(filePath));
-
-  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`);
-
-  const filestream = fileSystem.createReadStream(filePath);
-  filestream.pipe(res); // send file information to the response by streams
+  req.DocManager.sendFile(filePath, fileName);
 });
 
 app.get('/data', (req, res) => { // define a handler for getting sample ai form data
@@ -308,13 +301,7 @@ app.get('/history', (req, res) => {
     return;
   }
 
-  // add headers to the response to specify the page parameters
-  res.setHeader('Content-Length', fileSystem.statSync(Path).size);
-  res.setHeader('Content-Type', mime.getType(Path));
-  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(file)}`);
-
-  const filestream = fileSystem.createReadStream(Path);
-  filestream.pipe(res); // send file information to the response by streams
+  req.DocManager.sendFile(Path, file);
 });
 
 app.post('/upload', (req, res) => { // define a handler for uploading files

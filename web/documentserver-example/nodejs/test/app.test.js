@@ -33,6 +33,15 @@ after(() => {
   fs.rmSync(storage, { recursive: true, force: true });
 });
 
+test('download only serves regular files', async () => {
+  const download = (query) => fetch(`${base}/download?useraddress=tester${query}`);
+
+  assert.equal((await download('')).status, 404);
+  assert.equal((await download('&fileName=doc.docx-history')).status, 404);
+  assert.equal((await download('&fileName=missing.docx')).status, 404);
+  assert.equal(await (await download('&fileName=doc.docx')).text(), 'current');
+});
+
 test('history only serves numbered versions', async () => {
   const url = `${base}/history?fileName=doc.docx&file=prev.docx&useraddress=tester&ver=`;
 
