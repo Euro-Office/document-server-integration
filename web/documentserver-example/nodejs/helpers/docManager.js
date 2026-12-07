@@ -20,6 +20,7 @@
 const path = require('path');
 const fileSystem = require('fs');
 const jwt = require('jsonwebtoken');
+const mime = require('mime');
 const configServer = require('config').get('server');
 const fileUtility = require('./fileUtility');
 const documentService = require('./documentService');
@@ -404,6 +405,19 @@ DocManager.prototype.curUserHostAddress = function curUserHostAddress(userAddres
 
   const folder = address.replace(/[^0-9a-zA-Z.=]/g, '_');
   return /^\.+$/.test(folder) ? '_' : folder; // a name of only dots is not a folder of its own
+};
+
+// send a stored file, anything that is not a regular file is not found
+DocManager.prototype.sendFile = function sendFile(filePath, downloadName) {
+  const stat = fileSystem.statSync(filePath, { throwIfNoEntry: false });
+  if (!stat || !stat.isFile()) {
+    this.res.sendStatus(404);
+    return;
+  }
+  this.res.setHeader('Content-Length', stat.size);
+  this.res.setHeader('Content-Type', mime.getType(filePath) || 'application/octet-stream');
+  this.res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}`);
+  fileSystem.createReadStream(filePath).on('error', () => this.res.destroy()).pipe(this.res);
 };
 
 // copy file

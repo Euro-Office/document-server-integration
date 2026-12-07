@@ -14,10 +14,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 const fileSystem = require('fs');
-const mime = require('mime');
 const path = require('path');
 const utf7 = require('utf7');
 const reqConsts = require('./request');
@@ -171,15 +171,7 @@ const unlockAndRelock = function unlockAndRelock(wopi, req, res, userHost) {
 const getFile = function getFile(wopi, req, res, userHost) {
   const userAddress = req.DocManager.curUserHostAddress(userHost);
 
-  const storagePath = req.DocManager.storagePath(wopi.id, userAddress);
-
-  res.setHeader('Content-Length', fileSystem.statSync(storagePath).size);
-  res.setHeader('Content-Type', mime.getType(storagePath));
-
-  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(wopi.id)}`);
-
-  const filestream = fileSystem.createReadStream(storagePath); // open a file as a readable stream
-  filestream.pipe(res); // retrieve data from file stream and output it to the response object
+  req.DocManager.sendFile(req.DocManager.storagePath(wopi.id, userAddress), wopi.id);
 };
 
 // request a message to update a file
