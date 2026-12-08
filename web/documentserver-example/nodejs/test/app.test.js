@@ -105,3 +105,16 @@ test('restore answers a file name it cannot use without stopping the server', as
   assert.equal((await restore(1, ['doc.docx'])).success, false);
   assert.equal((await fetch(`${base}/download?useraddress=tester&fileName=doc.docx`)).status, 200);
 });
+
+test('example users get their editor settings', async () => {
+  const editor = async (userid) => (await fetch(
+    `${base}/editor?fileName=doc.docx&userid=${userid}`,
+    { headers },
+  )).text();
+
+  const anonymous = await editor('uid-0');
+  assert.match(anonymous, /"disable":\["asc\.\{9DC93CDB-B576-4F0C-B55E-FCC9C48DD007\}"\]/);
+  assert.doesNotMatch(await editor('uid-2'), /"disable"/);
+  assert.match(await editor('uid-1'), /if \("uid-1" != "uid-1"\) \{\s*config\.events\.onRequestStartFilling/);
+  assert.match(await editor('uid-3'), /"submitForm": true/);
+});
