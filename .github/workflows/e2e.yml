@@ -82,25 +82,9 @@ jobs:
         run: docker pull ${{ env.NIGHTLY_IMAGE }}
 
       - name: Build overlay image with fresh example binary
+        # Shared with DocumentServer CI, see documentserver/e2e/overlay.sh.
         run: |
-          set -euo pipefail
-          cat > overlay.Dockerfile <<'EOF'
-          ARG NIGHTLY_IMAGE
-          FROM ${NIGHTLY_IMAGE}
-          COPY example /tmp/example
-          # documentserver-example sits next to the documentserver root
-          # (/var/www/<brand>/documentserver-example); locate it via the sdkjs dir.
-          RUN set -eux; \
-              root="$(dirname "$(find /var/www -maxdepth 5 -type d -name sdkjs -path '*documentserver*' | head -n1)")"; \
-              test -n "$root"; \
-              install -m0755 /tmp/example "${root}-example/example"; \
-              rm -f /tmp/example
-          EOF
-          docker build \
-            --build-arg NIGHTLY_IMAGE=${{ env.NIGHTLY_IMAGE }} \
-            -t ${{ env.OVERLAY_IMAGE }} \
-            -f overlay.Dockerfile \
-            deploy
+          sh documentserver/e2e/overlay.sh "$NIGHTLY_IMAGE" "$OVERLAY_IMAGE" deploy --file example ../documentserver-example/example
 
       - name: Install e2e dependencies
         working-directory: documentserver/e2e
@@ -142,4 +126,13 @@ jobs:
         with:
           name: playwright-report-${{ github.sha }}
           path: documentserver/e2e/playwright-report/
+          retention-days: 14
+
+      - name: Upload server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-logs-${{ github.sha }}
+          path: documentserver/e2e/server-logs/
+          if-no-files-found: ignore
           retention-days: 14
