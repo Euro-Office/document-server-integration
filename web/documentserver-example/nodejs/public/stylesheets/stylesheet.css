@@ -181,6 +181,46 @@ label .checkbox {
     line-height: 24px;
 }
 
+.samples-panel {
+    float: left;
+    padding: 24px 0 16px;
+}
+
+.samples-panel > span {
+    display: block;
+    margin-bottom: 8px;
+}
+
+.sample-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.sample-chip,
+.sample-chip:visited {
+    background: #FFFFFF no-repeat 6px center;
+    border: 1px solid #D0D5DA;
+    border-radius: 3px;
+    color: #333333;
+    line-height: 22px;
+    padding: 0 8px 0 26px;
+    text-decoration: none;
+}
+
+.sample-chip:hover,
+.sample-chip:focus-visible {
+    background-color: #EFEFEF;
+    border-color: #666666;
+    color: #333333;
+}
+
+.sample-chip:focus-visible {
+    outline: 2px solid #333333;
+    outline-offset: 1px;
+}
+
 .button,
 .button:visited,
 .button:hover,
@@ -395,7 +435,8 @@ label .checkbox {
 }
 
 .upload-panel,
-.create-panel {
+.create-panel,
+.samples-panel {
     width: 100%;
     border-bottom: 1px solid #D0D5DA;
 }
@@ -624,18 +665,21 @@ footer table tr td:first-child {
 }
 
 .convertFileName.word,
+.sample-chip.word,
 .stored-edit.word,
 .uploadFileName.word {
     background-image: url("../images/icon_docx.svg");
 }
 
 .convertFileName.cell,
+.sample-chip.cell,
 .stored-edit.cell,
 .uploadFileName.cell {
     background-image: url("../images/icon_xlsx.svg");
 }
 
 .convertFileName.slide,
+.sample-chip.slide,
 .stored-edit.slide,
 .uploadFileName.slide {
     background-image: url("../images/icon_pptx.svg");
@@ -647,6 +691,7 @@ footer table tr td:first-child {
     background-image: url("../images/icon_pdf.svg");
 }
 
+.sample-chip.diagram,
 .stored-edit.diagram,
 .uploadFileName.diagram {
     background-image: url("../images/icon_vsdx.svg");
