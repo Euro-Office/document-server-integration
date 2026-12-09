@@ -27,6 +27,7 @@
     <link rel="icon"
         href="images/<%- editor.documentType %>.ico"
         type="image/x-icon" />
+    <link rel="stylesheet" type="text/css" href="stylesheets/debug.css" />
     <style>
         html {
             height: 100%;
@@ -62,6 +63,7 @@
         </div>
     </div>
     <script type="text/javascript" src="<%= apiUrl %>"></script>
+    <script type="text/javascript" src="javascripts/debug.js"></script>
     <script type="text/javascript" language="javascript">
 
         var docEditor;
@@ -485,6 +487,7 @@
         }
 
         var connectEditor = function () {
+            debugDrawer(config);
             docEditor = new DocsAPI.DocEditor("iframeEditor", config);
             fixSize();
         };
