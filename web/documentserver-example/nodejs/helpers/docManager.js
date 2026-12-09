@@ -93,6 +93,12 @@ DocManager.prototype.getCustomParams = function getCustomParams() {
   const { type } = this.req.query; // type: embedded/mobile/desktop
   params += (type ? `&type=${type}` : '');
 
+  const { preset } = this.req.query; // editor config preset, see helpers/presets.js
+  params += (preset ? `&preset=${encodeURIComponent(preset)}` : '');
+
+  const overrides = this.req.query.config; // editor config overrides as JSON
+  params += (overrides ? `&config=${encodeURIComponent(overrides)}` : '');
+
   return params;
 };
 
