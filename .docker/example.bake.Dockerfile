@@ -10,7 +10,7 @@ FROM ubuntu:24.04 AS web-base
     # lags behind the index gives for a while: try again on a fresh index
     RUN for attempt in 1 2 3 4 5; do \
             apt-get update && \
-            apt-get install -y ca-certificates curl gnupg openjdk-21-jdk wget zip brotli bzip2 \
+            apt-get install -y ca-certificates curl gnupg wget zip brotli bzip2 \
                 patch build-essential python3 && \
             curl -fsSL https://deb.nodesource.com/setup_26.x | bash - && \
             apt-get install -y nodejs && \
