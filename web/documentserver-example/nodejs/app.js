@@ -76,6 +76,14 @@ String.prototype.format = function format(...args) {
 };
 
 const app = express(); // create an application object
+// Express 4 doesn't catch rejected async handlers: hand the error to next() instead of crashing the process
+['get', 'post', 'put', 'delete'].forEach((method) => {
+  const register = app[method].bind(app);
+  app[method] = (route, ...handlers) => register(route, ...handlers.map((handler) => (
+    typeof handler === 'function' && handler.length < 4
+      ? (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
+      : handler)));
+});
 app.disable('x-powered-by');
 app.set('views', path.join(__dirname, 'views')); // specify the path to the main template
 app.set('view engine', 'ejs'); // specify which template engine is used
