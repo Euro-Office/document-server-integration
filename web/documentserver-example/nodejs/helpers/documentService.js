@@ -26,6 +26,7 @@ const fileUtility = require('./fileUtility');
 const guidManager = require('./guidManager');
 
 const siteUrl = configServer.get('siteUrl'); // the path to the editors installation
+const internalSiteUrl = configServer.get('internalSiteUrl');
 const cfgSignatureEnable = configServer.get('token.enable');
 const cfgSignatureUseForRequest = configServer.get('token.useforrequest');
 const cfgSignatureSecretExpiresIn = configServer.get('token.expiresIn');
@@ -43,13 +44,33 @@ const documentService = {};
 
 documentService.userIp = null;
 
+// The document server address the example itself sends requests to. Only the
+// configuration decides it: internalSiteUrl, else siteUrl when that is a full
+// http(s) URL. A relative siteUrl is not completed with the host a request
+// names, so a request can't choose where the example fetches from.
+documentService.getInternalSiteUrl = function getInternalSiteUrl(internal = internalSiteUrl, site = siteUrl) {
+  try {
+    const url = new URL(internal || site);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+  } catch {
+    // not an absolute URL
+  }
+  return null;
+};
+
 async function fetchMeta(path) {
   if (pendingPromise[path]) return pendingPromise[path];
+
+  const base = documentService.getInternalSiteUrl();
+  if (!base) {
+    console.log(`Cannot get ${path}: set server.internalSiteUrl or an absolute server.siteUrl`);
+    return null;
+  }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 2000);
 
-  pendingPromise[path] = fetch(siteUrl + path, {
+  pendingPromise[path] = fetch(base + path, {
     signal: controller.signal,
   })
     .then((r) => {
