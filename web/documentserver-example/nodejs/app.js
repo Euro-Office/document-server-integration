@@ -337,7 +337,7 @@ app.post('/upload', async (req, res) => { // define a handler for uploading file
       return;
     }
 
-    const file = files.uploadedFile[0];
+    const file = files.uploadedFile?.[0];
 
     if (file === undefined) { // if file parameter is undefined
       res.writeHead(200, { 'Content-Type': 'application/json' });

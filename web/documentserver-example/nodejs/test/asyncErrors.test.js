@@ -37,6 +37,7 @@ const requests = [
   ['GET', '/history?ver=1'],
   ['POST', '/rename', {}],
   ['POST', '/convert', { filename: 'doc.docx', fileExt: 1 }],
+  ['POST', '/upload'],
 ];
 
 requests.forEach(([method, route, body]) => {
