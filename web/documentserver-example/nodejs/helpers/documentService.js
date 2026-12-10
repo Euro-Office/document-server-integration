@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 // get all the necessary values and modules
@@ -86,7 +87,7 @@ documentService.config = async function config() {
 
     if (!configCache) {
       return {
-        langObject: {},
+        langObject: [],
         limits: {
           maxFileSize: 0,
         },
@@ -95,9 +96,10 @@ documentService.config = async function config() {
           converter: '',
           api: '',
         },
+        // the document server's defaults: an empty header name makes req.get throw
         authorization: {
-          header: '',
-          prefix: '',
+          header: 'Authorization',
+          prefix: 'Bearer ',
         },
       };
     }
