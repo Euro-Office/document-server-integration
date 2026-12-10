@@ -18,7 +18,8 @@
  */
 
 const pathModule = require('path');
-const documentService = require('./documentService');
+// lazy: documentService requires this module, a top-level require would see it half loaded
+const documentService = { formats: () => require('./documentService').formats() }; // eslint-disable-line global-require
 
 const fileUtility = {};
 

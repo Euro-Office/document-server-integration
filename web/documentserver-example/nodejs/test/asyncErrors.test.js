@@ -57,3 +57,11 @@ test('a document server command without the meta calls back with the error', asy
   const err = await new Promise((resolve) => { documentService.commandRequest('version', 'key', resolve); });
   assert.ok(err instanceof Error);
 });
+
+test('a conversion without a file name reaches the document server', async () => {
+  const documentService = require('../helpers/documentService'); // eslint-disable-line global-require
+  const err = await new Promise((resolve) => {
+    documentService.getConvertedUri('http://127.0.0.1:9/a.docx', '.docx', '.pdf', 'key', false, resolve);
+  });
+  assert.ok(!(err instanceof TypeError), String(err));
+});
