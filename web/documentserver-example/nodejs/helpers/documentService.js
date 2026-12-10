@@ -180,51 +180,56 @@ documentService.getConvertedUri = async function getConvertedUri(
   lang = null,
   filename = null,
 ) {
-  // get the current document extension
-  const fromExt = fromExtension || fileUtility.getFileExtension(documentUri, false, true);
+  try {
+    // get the current document extension
+    const fromExt = fromExtension || fileUtility.getFileExtension(documentUri, false, true);
 
-  // get the current document name or uuid
-  const title = filename || fileUtility.getFileNameFromUrl(documentUri) || guidManager.newGuid();
+    // get the current document name or uuid
+    const title = filename || fileUtility.getFileNameFromUrl(documentUri) || guidManager.newGuid();
 
-  // generate the document key value
-  const revisionId = documentService.generateRevisionId(documentRevisionId || documentUri);
+    // generate the document key value
+    const revisionId = documentService.generateRevisionId(documentRevisionId || documentUri);
 
-  const params = { // write all the conversion parameters to the params dictionary
-    async,
-    url: documentUri,
-    outputtype: toExtension.replace('.', ''),
-    filetype: fromExt.replace('.', ''),
-    title,
-    key: revisionId,
-    password: filePass,
-    region: lang,
-  };
+    const params = { // write all the conversion parameters to the params dictionary
+      async,
+      url: documentUri,
+      outputtype: toExtension.replace('.', ''),
+      filetype: fromExt.replace('.', ''),
+      title,
+      key: revisionId,
+      password: filePass,
+      region: lang,
+    };
 
-  // get the absolute converter url
-  const uri = siteUrl + (await documentService.config()).urls.converter.replace('/', '');
-  const headers = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  };
+    // get the absolute converter url
+    const uri = siteUrl + (await documentService.config()).urls.converter.replace('/', '');
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    };
 
-  if (cfgSignatureEnable && cfgSignatureUseForRequest) { // if the signature is enabled and it can be used for request
-    // write signature authorization header
-    const { authorization } = (await documentService.config());
-    headers[authorization.header] = authorization.prefix + this.fillJwtByUrl(uri, params);
-    params.token = documentService.getToken(params); // get token and save it to the parameters
+    if (cfgSignatureEnable && cfgSignatureUseForRequest) { // if the signature is enabled and it can be used for request
+      // write signature authorization header
+      const { authorization } = (await documentService.config());
+      headers[authorization.header] = authorization.prefix + this.fillJwtByUrl(uri, params);
+      params.token = documentService.getToken(params); // get token and save it to the parameters
+    }
+
+    // parse url to allow request by relative url after
+    // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
+    urllib.request(
+      urlModule.parse(uri),
+      {
+        method: 'POST',
+        headers,
+        data: params,
+      },
+      callback,
+    );
+  } catch (err) {
+    if (callback) callback(err);
+    else console.error(`getConvertedUri failed: ${err.message}`);
   }
-
-  // parse url to allow request by relative url after
-  // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
-  urllib.request(
-    urlModule.parse(uri),
-    {
-      method: 'POST',
-      headers,
-      data: params,
-    },
-    callback,
-  );
 };
 
 // generate the document key value
@@ -320,37 +325,43 @@ documentService.getResponseUri = function getResponseUri(json) {
 
 // create a command request
 documentService.commandRequest = async function commandRequest(method, documentRevisionId, callback, meta = null) {
-  const revisionId = documentService.generateRevisionId(documentRevisionId); // generate the document key value
-  const params = { // create a parameter object with command method and the document key value in it
-    c: method,
-    key: revisionId,
-  };
+  try {
+    const revisionId = documentService.generateRevisionId(documentRevisionId); // generate the document key value
+    const params = { // create a parameter object with command method and the document key value in it
+      c: method,
+      key: revisionId,
+    };
 
-  if (meta) {
-    params.meta = meta;
+    if (meta) {
+      params.meta = meta;
+    }
+
+    // get the absolute command url
+    const uri = siteUrl + (await documentService.config()).urls.command.replace('/', '');
+    const headers = { // create a headers object
+      'Content-Type': 'application/json',
+    };
+    if (cfgSignatureEnable && cfgSignatureUseForRequest) {
+      const { authorization } = (await documentService.config());
+      headers[authorization.header] = authorization.prefix + this.fillJwtByUrl(uri, params);
+      params.token = documentService.getToken(params);
+    }
+
+    // parse url to allow request by relative url after
+    // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
+    urllib.request(
+      urlModule.parse(uri),
+      {
+        method: 'POST',
+        headers,
+        data: params,
+      },
+      callback,
+    );
+  } catch (err) {
+    if (callback) callback(err);
+    else console.error(`commandRequest failed: ${err.message}`);
   }
-
-  const uri = siteUrl + (await documentService.config()).urls.command.replace('/', ''); // get the absolute command url
-  const headers = { // create a headers object
-    'Content-Type': 'application/json',
-  };
-  if (cfgSignatureEnable && cfgSignatureUseForRequest) {
-    const { authorization } = (await documentService.config());
-    headers[authorization.header] = authorization.prefix + this.fillJwtByUrl(uri, params);
-    params.token = documentService.getToken(params);
-  }
-
-  // parse url to allow request by relative url after
-  // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
-  urllib.request(
-    urlModule.parse(uri),
-    {
-      method: 'POST',
-      headers,
-      data: params,
-    },
-    callback,
-  );
 };
 
 // check jwt token headers
