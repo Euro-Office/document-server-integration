@@ -104,7 +104,7 @@ async function fetchMeta(path) {
 
 documentService.config = async function config() {
   if (!configCache) {
-    configCache = await fetchMeta(configServer.configUrl);
+    configCache = await fetchMeta(configServer.configUrl || 'meta/config');
 
     if (!configCache) {
       return {
@@ -127,8 +127,9 @@ documentService.config = async function config() {
 
     configCache.langObject = ['en', ...configCache.langs.filter((v) => v !== 'en')];
 
-    if (configServer.languages && typeof configServer.languages === 'object') {
-      configCache.langObject.push(...Object.values(configServer.languages));
+    // a config from before the meta keeps languages as a code to name map
+    if (Array.isArray(configServer.languages)) {
+      configCache.langObject.push(...configServer.languages);
     }
 
     setTimeout(() => {
@@ -141,7 +142,7 @@ documentService.config = async function config() {
 
 documentService.formats = async function formats() {
   if (!formatsCache) {
-    formatsCache = await fetchMeta(configServer.formatsUrl);
+    formatsCache = await fetchMeta(configServer.formatsUrl || 'meta/formats');
 
     if (!formatsCache) {
       return [];
