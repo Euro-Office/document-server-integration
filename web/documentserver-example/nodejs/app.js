@@ -535,37 +535,11 @@ app.post('/create', (req, res) => {
   }
 });
 
-app.post('/convert', (req, res) => { // define a handler for converting files
-  req.DocManager = new DocManager(req, res);
-
-  const fileName = fileUtility.getFileName(req.body.filename);
-  const filePass = req.body.filePass ? req.body.filePass : null;
-  const lang = req.body.lang ? req.body.lang : null;
+// convert a stored file and store the result, writeResult(filename, step, error) gets the outcome
+const convertStoredFile = function convertStoredFile(req, fileName, convExt, writeResult, opts = {}) {
+  const { filePass = null, lang = null, keepOriginal } = opts;
   const fileUri = req.DocManager.getDownloadUrl(fileName, true);
   const fileExt = fileUtility.getFileExtension(fileName, true);
-  const internalFileExt = 'ooxml';
-  const convExt = req.body.fileExt ? req.body.fileExt : internalFileExt;
-  const { keepOriginal } = req.body;
-  const response = res;
-
-  const writeResult = function writeResult(filename, step, error) {
-    const result = {};
-
-    // write file name, step and error values to the result object if they are defined
-    if (filename !== null) result.filename = filename;
-
-    // the dialog downloads the stored file through a plain link, which needs a
-    // signed url of its own when requests are signed
-    if (filename !== null && error === null) result.downloadUrl = req.DocManager.getDownloadUrl(filename);
-
-    if (step !== null) result.step = step;
-
-    if (error !== null) result.error = error;
-
-    response.setHeader('Content-Type', 'application/json');
-    response.write(JSON.stringify(result));
-    response.end();
-  };
 
   const callback = async function callback(err, resp) {
     if (err) { // if an error occurs
@@ -631,16 +605,47 @@ app.post('/convert', (req, res) => { // define a handler for converting files
     }
   };
 
+  const stat = fileSystem.statSync(req.DocManager.storagePath(fileName));
+  const key = documentService.generateRevisionId(fileUri + stat.mtime.getTime()); // get document key
+  // get the url to the converted file
+  documentService.getConvertedUri(fileUri, fileExt, convExt, key, true, callback, filePass, lang, fileName);
+};
+
+app.post('/convert', (req, res) => { // define a handler for converting files
+  req.DocManager = new DocManager(req, res);
+
+  const fileName = fileUtility.getFileName(req.body.filename);
+  const filePass = req.body.filePass ? req.body.filePass : null;
+  const lang = req.body.lang ? req.body.lang : null;
+  const fileExt = fileUtility.getFileExtension(fileName, true);
+  const internalFileExt = 'ooxml';
+  const convExt = req.body.fileExt ? req.body.fileExt : internalFileExt;
+  const { keepOriginal } = req.body;
+  const response = res;
+
+  const writeResult = function writeResult(filename, step, error) {
+    const result = {};
+
+    // write file name, step and error values to the result object if they are defined
+    if (filename !== null) result.filename = filename;
+
+    // the dialog downloads the stored file through a plain link, which needs a
+    // signed url of its own when requests are signed
+    if (filename !== null && error === null) result.downloadUrl = req.DocManager.getDownloadUrl(filename);
+
+    if (step !== null) result.step = step;
+
+    if (error !== null) result.error = error;
+
+    response.setHeader('Content-Type', 'application/json');
+    response.write(JSON.stringify(result));
+    response.end();
+  };
+
   try {
     // check if the file with such an extension can be converted
     if ((fileUtility.getConvertExtensions().indexOf(fileExt) !== -1) || ('fileExt' in req.body)) {
-      const storagePath = req.DocManager.storagePath(fileName);
-      const stat = fileSystem.statSync(storagePath);
-      let key = fileUri + stat.mtime.getTime();
-
-      key = documentService.generateRevisionId(key); // get document key
-      // get the url to the converted file
-      documentService.getConvertedUri(fileUri, fileExt, convExt, key, true, callback, filePass, lang, fileName);
+      convertStoredFile(req, fileName, convExt, writeResult, { filePass, lang, keepOriginal });
     } else {
       // if the file with such an extension can't be converted, write the origin file to the result object
       writeResult(fileName, null, null);
@@ -1270,15 +1275,48 @@ app.get('/editor', (req, res) => { // define a handler for editing document
     const userid = user.id;
     const { name } = user;
 
+    if (req.query.sampleFile) {
+      const samplePath = fileUtility.getSamplePath(req.query.sampleFile);
+      if (!samplePath) throw new Error(`Sample not found: ${req.query.sampleFile}`);
+      const fName = req.DocManager.createFromSample(samplePath, userid, name);
+      res.redirect(`${req.DocManager.getServerUrl()}/editor?mode=edit&fileName=`
+        + `${encodeURIComponent(fName)}${req.DocManager.getCustomParams()}`);
+      return;
+    }
+
     if (fileExt) {
       fileExt = fileUtility.getFileExtension(fileUtility.getFileName(fileExt), true);
+      const source = fileUtility.getTemplateSource(fileExt);
       // create demo document of a given extension
-      const fName = req.DocManager.createDemo(!!req.query.sample, fileExt, userid, name, false);
+      const fName = req.DocManager.createDemo(!!req.query.sample, source || fileExt, userid, name, false);
 
-      // get the redirect path
-      const redirectPath = `${req.DocManager.getServerUrl()}/editor?mode=edit&fileName=`
-      + `${encodeURIComponent(fName)}${req.DocManager.getCustomParams()}`;
-      res.redirect(redirectPath);
+      const redirectToEditor = (file) => res.redirect(`${req.DocManager.getServerUrl()}/editor?mode=edit&fileName=`
+        + `${encodeURIComponent(file)}${req.DocManager.getCustomParams()}`);
+      if (!source) {
+        redirectToEditor(fName);
+        return;
+      }
+
+      // no template in this extension, convert the bundled one and poll until it is done
+      let attempts = 0;
+      const onConverted = (file, step, error) => {
+        if (step === 100 && !error) {
+          redirectToEditor(file);
+        } else if (!error && attempts < 30) {
+          attempts += 1;
+          setTimeout(() => {
+            try {
+              convertStoredFile(req, fName, fileExt, onConverted);
+            } catch (ex) {
+              onConverted(null, null, ex.message);
+            }
+          }, 1000);
+        } else {
+          res.status(500);
+          res.render('error', { message: `Conversion to ${fileExt} failed: ${error || 'timeout'}` });
+        }
+      };
+      convertStoredFile(req, fName, fileExt, onConverted);
       return;
     }
 

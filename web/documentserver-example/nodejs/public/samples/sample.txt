@@ -1,0 +1,18 @@
+﻿Euro-Office sample (plain text, UTF-8 with BOM, CRLF line endings)
+
+German: Grüße aus Köln, ß ä ö ü
+Nordic: Ærøskøbing, Åland
+Polish: Zażółć gęślą jaźń
+Greek: Ελληνικά   Cyrillic: Русский
+CJK: 日本語のテキスト, 中文文本, 한국어
+Right to left: עברית, العربية
+Emoji: 🎉 👍🏽 👩‍💻
+
+Tab	separated	columns
+Trailing spaces   
+A very long line without breaks: word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word 
+
+    indented with spaces
+	indented with a tab
+
+End of file without a final newline
