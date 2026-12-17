@@ -116,6 +116,44 @@
                                                 </label>
                                             </td>
                                         </tr>
+                                        <tr>
+                                            <td valign="middle">
+                                                <details class="dev-settings" id="devSettings">
+                                                    <summary class="select-user">Developer settings <span class="dev-settings-badge" id="devSettingsBadge" hidden></span></summary>
+                                                    <span class="select-user">Preset</span>
+                                                    <img class="info info-tooltip" id="presetInfo" data-tooltip="Open editors with the config an integration sends" src="images/info.svg" />
+                                                    <select class="select-user collectable" name="preset" id="preset">
+                                                        <option value="">None</option>
+                                                        <option value="nextcloud">Nextcloud</option>
+                                                    </select>
+                                                    <span class="select-user">Theme</span>
+                                                    <img class="info info-tooltip" id="themeInfo" data-tooltip="Sets editorConfig.customization.uiTheme in the overrides" src="images/info.svg" />
+                                                    <select class="select-user" id="uiTheme">
+                                                        <option value="">Default</option>
+                                                        <option value="theme-light">Light</option>
+                                                        <option value="theme-dark">Dark</option>
+                                                        <option value="theme-system">System</option>
+                                                        <option value="theme-contrast-dark">Contrast dark</option>
+                                                    </select>
+                                                    <span class="select-user">Type</span>
+                                                    <img class="info info-tooltip" id="editorTypeInfo" data-tooltip="Sets the top-level type in the overrides" src="images/info.svg" />
+                                                    <select class="select-user" id="editorType">
+                                                        <option value="">Default</option>
+                                                        <option value="desktop">Desktop</option>
+                                                        <option value="mobile">Mobile</option>
+                                                        <option value="embedded">Embedded</option>
+                                                    </select>
+                                                    <span class="select-user">Config overrides</span>
+                                                    <img class="info info-tooltip" id="configInfo" data-tooltip="JSON merged into the editor config after the preset: type, document.permissions, editorConfig.customization, lang, region, mode, coEditing" src="images/info.svg" />
+                                                    <textarea class="select-user collectable" name="config" id="config" rows="3" spellcheck="false" placeholder='{"editorConfig": {"customization": {"compactHeader": true}}}'></textarea>
+                                                    <div class="dev-settings-error" id="configError"></div>
+                                                    <div class="dev-settings-actions">
+                                                        <div class="dev-settings-button" id="devSettingsReset">Reset</div>
+                                                        <div class="dev-settings-button" id="devSettingsCopy">Copy link</div>
+                                                    </div>
+                                                </details>
+                                            </td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>

@@ -71,6 +71,8 @@ if (typeof jQuery != "undefined") {
     else
         directUrl = jq("#directUrl").prop("checked");
 
+    initDevSettings();
+
 
     jq(function () {
         jq('#fileupload').fileupload({
@@ -597,8 +599,9 @@ function collectParams(startParams) {
             switch (element.type) {
                 case "select-one":
                 case "text":
-                    if (element.value) {
-                        params.push(element.name + "=" + element.value);
+                case "textarea":
+                    if (element.value && !element.classList.contains("invalid")) {
+                        params.push(element.name + "=" + encodeURIComponent(element.value));
                     }
                     break;
                 case "checkbox":
@@ -614,6 +617,124 @@ function collectParams(startParams) {
         }
     });
     return startChar + params.join("&");
+}
+
+function storeSetting(key, value) {
+    var url = new URL(location.href);
+    if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        history.replaceState(null, "", url);
+    }
+    try {
+        localStorage.setItem("editor-" + key, value);
+    } catch (e) {}
+}
+
+function readSetting(key) {
+    var value = new URLSearchParams(location.search).get(key);
+    if (value !== null) return value;
+    try {
+        return localStorage.getItem("editor-" + key);
+    } catch (e) {
+        return null;
+    }
+}
+
+function parseOverrides(text) {
+    if (!text.trim()) return {};
+    try {
+        var value = JSON.parse(text);
+        if (value !== null && typeof value === "object" && !Array.isArray(value)) return value;
+    } catch (e) {}
+    return null;
+}
+
+function initDevSettings() {
+    var details = jq("#devSettings");
+    if (!details.length) return;
+    var preset = jq("#preset");
+    var config = jq("#config");
+    var theme = jq("#uiTheme");
+    var type = jq("#editorType");
+
+    var update = function () {
+        var overrides = parseOverrides(config.val());
+        var valid = overrides !== null;
+        config.toggleClass("invalid", !valid);
+        jq("#configError").text(valid ? "" : "Invalid JSON object, not applied");
+        theme.add(type).prop("disabled", !valid);
+        if (valid) {
+            var customization = (overrides.editorConfig || {}).customization || {};
+            theme.val(customization.uiTheme || "");
+            if (theme.val() === null) theme.val("");
+            type.val(overrides.type || "");
+            if (type.val() === null) type.val("");
+        }
+        var count = (preset.val() ? 1 : 0) + (valid ? Object.keys(overrides).length : 0);
+        jq("#devSettingsBadge").text(count + (count === 1 ? " override" : " overrides") + " active").prop("hidden", count === 0);
+        return valid;
+    };
+
+    var setOverride = function (path, value) {
+        var overrides = parseOverrides(config.val());
+        if (overrides === null) return;
+        var parents = [overrides];
+        for (var i = 0; i < path.length - 1; i++) {
+            var next = parents[i][path[i]];
+            if (next === null || typeof next !== "object") next = parents[i][path[i]] = {};
+            parents.push(next);
+        }
+        if (value) parents[path.length - 1][path[path.length - 1]] = value;
+        else delete parents[path.length - 1][path[path.length - 1]];
+        for (var j = path.length - 1; j > 0; j--) {
+            if (Object.keys(parents[j]).length === 0) delete parents[j - 1][path[j - 1]];
+        }
+        config.val(Object.keys(overrides).length ? JSON.stringify(overrides) : "");
+        storeSetting("config", config.val());
+        update();
+    };
+
+    preset.val(readSetting("preset") || "");
+    if (preset.val() === null) preset.val("");
+    config.val(readSetting("config") || "");
+    details.prop("open", readSetting("devSettingsOpen") === "true");
+    update();
+
+    details.on("toggle", function () {
+        storeSetting("devSettingsOpen", details.prop("open"));
+    });
+    preset.on("change", function () {
+        storeSetting("preset", preset.val());
+        update();
+    });
+    config.on("input", function () {
+        if (update()) storeSetting("config", config.val());
+    });
+    theme.on("change", function () {
+        setOverride(["editorConfig", "customization", "uiTheme"], theme.val());
+    });
+    type.on("change", function () {
+        setOverride(["type"], type.val());
+    });
+    jq("#devSettingsReset").on("click", function () {
+        preset.val("");
+        config.val("");
+        storeSetting("preset", "");
+        storeSetting("config", "");
+        update();
+    });
+    jq("#devSettingsCopy").on("click", function () {
+        var link = new URL("editor?fileExt=docx" + collectParams(true), location.href).href;
+        var fallback = function () {
+            window.prompt("Copy the editor link", link);
+        };
+        var copied = function () {
+            var button = jq("#devSettingsCopy").text("Copied");
+            setTimeout(function () { button.text("Copy link"); }, 1500);
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(link).then(copied, fallback);
+        else fallback();
+    });
 }
 
 function toggleSidePanel(event) {
