@@ -36,6 +36,7 @@ const documentService = require('./helpers/documentService');
 const fileUtility = require('./helpers/fileUtility');
 const wopiApp = require('./helpers/wopi/wopiRouting');
 const users = require('./helpers/users');
+const debugTools = require('./helpers/debugTools');
 const dataAutofill = require('./config/data.json');
 
 const configServer = config.get('server');
@@ -52,6 +53,7 @@ const verifyPeerOff = configServer.get('verify_peer_off');
 const plugins = config.get('plugins');
 
 const appName = configServer.get('appName');
+const callbackLog = debugTools.createCallbackLog();
 
 if (verifyPeerOff) {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
@@ -889,6 +891,8 @@ app.post('/track', async (req, res) => { // define a handler for tracking file c
 
   // track file changes
   const processTrack = async function processTrack(response, bodyTrack, fileNameTrack, userAddressTrack) {
+    callbackLog.add(fileNameTrack, bodyTrack);
+
     // callback file saving process
     const callbackProcessSave = async function callbackProcessSave(
       downloadUri,
@@ -1210,6 +1214,25 @@ app.post('/track', async (req, res) => { // define a handler for tracking file c
   } else {
     await readbody(req, res, fName, uAddress); // otherwise, read request body first
   }
+});
+
+app.get('/callbacks', (req, res) => {
+  res.json(callbackLog.get(fileUtility.getFileName(req.query.fileName)));
+});
+
+app.post('/command', (req, res) => {
+  const { c, key } = req.body;
+  if (!debugTools.isAllowedCommand(c)) {
+    res.status(400).json({ error: 'command not allowed' });
+    return;
+  }
+  documentService.commandRequest(c, String(key || ''), (err, data) => {
+    if (err) {
+      res.status(502).json({ error: err.message });
+      return;
+    }
+    res.type('json').send(data);
+  });
 });
 
 app.get('/config', async (req, res) => {
