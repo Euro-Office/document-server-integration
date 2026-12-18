@@ -427,7 +427,7 @@ function getFileHostAllowList() {
 
 const fileHostAllowList = getFileHostAllowList();
 
-if (fileHostAllowList.length === 0) {
+if (fileHostAllowList.length === 0 && !configServer.get('internalSiteUrl') && !configServer.get('exampleUrl')) {
   console.log('no host to fetch a file from is configured: set server.allowedFileHosts');
 }
 
@@ -462,9 +462,30 @@ function getAllowedFetchUrl(rawUrl) {
   }
 
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return null;
-  if (!target.host || fileHostAllowList.indexOf(target.host.toLowerCase()) === -1) return null;
+  if (!target.host) return null;
+  if (fileHostAllowList.indexOf(target.host.toLowerCase()) !== -1) return target.href;
 
-  return target.href;
+  // Without an allowed host, two kinds of link are still fetched, each from an
+  // address in the configuration and only on its own path: a document server
+  // cache link (what "Save copy as" sends), fetched from internalSiteUrl, and a
+  // link to this example's own pages under exampleUrl (what a restore sends).
+  // nginx decodes an escaped slash or dot before it matches a location, so
+  // "/cache/files/..%2Finternal" would reach the localhost-only /internal of the
+  // document server: such a path is refused.
+  if (/%2e|%2f|%5c/i.test(target.pathname)) return null;
+
+  if (configServer.get('internalSiteUrl') && target.pathname.indexOf('/cache/files/') !== -1) {
+    return toInternalUrl(target.href);
+  }
+
+  const exampleUrl = configServer.get('exampleUrl');
+  if (exampleUrl) {
+    const example = new URL(exampleUrl);
+    const examplePath = example.pathname.endsWith('/') ? example.pathname : `${example.pathname}/`;
+    if (target.origin === example.origin && target.pathname.startsWith(examplePath)) return target.href;
+  }
+
+  return null;
 }
 
 app.post('/create', (req, res) => {

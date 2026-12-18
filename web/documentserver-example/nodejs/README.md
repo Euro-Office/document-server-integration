@@ -32,7 +32,7 @@ When you pick **Create and open document from URL**, and when you restore a docu
 "allowedFileHosts": ["https://documentserver/"]
 ```
 
-List every host you want to open a file from. The host a request names for itself never counts as allowed, since that would let any caller have the example fetch from wherever it likes. If `siteUrl` is a relative path and the list is empty there is no host the example will fetch from, so both of those actions fail until you add one.
+List every host you want to open a file from. The host a request names for itself never counts as allowed, since that would let any caller have the example fetch from wherever it likes. Without a listed host the example still fetches two kinds of link: a document server cache link (`/cache/files/...`, what **Save copy as** sends), which it fetches from `internalSiteUrl`, and a link under `exampleUrl`, which is where a restore points. If none of `allowedFileHosts`, an absolute `siteUrl`, `internalSiteUrl` or `exampleUrl` is set, both actions fail until you add one.
 
 When `token.enable` and `token.useforrequest` are both on, the download link shown in the browser carries a token of its own, and that token is valid only for the file it was built for. Its lifetime is `token.downloadUrlExpiresIn`, one hour by default, which is longer than `token.expiresIn` because a link is clicked some time after the page was drawn. A token in the `Authorization` header must likewise name the file: the document server's own download token does, through the URL it signs, while any other token signed with the same secret is refused.
 
