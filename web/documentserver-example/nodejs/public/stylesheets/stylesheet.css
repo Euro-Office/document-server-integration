@@ -14,6 +14,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
+ *
  */
 
 html {
@@ -79,7 +81,7 @@ header img {
 
 .main{
     display: table;
-    height: calc(100% - 112px);
+    height: calc(100% - 164px);
     min-height: 536px;
 }
 
@@ -538,7 +540,7 @@ label .checkbox {
 footer {
     background: #333333;
     color: #AAAAAA;
-    height: 64px;
+    min-height: 64px;
     width: 100%;
     position: relative;
     left: 0;
@@ -560,7 +562,7 @@ footer table tr {
     align-content: center;
     flex-wrap: wrap;
     width: 100vw;
-    height: 64px;
+    min-height: 64px;
 }
 
 footer table td {
@@ -583,6 +585,13 @@ footer a:hover {
 footer table tr td:first-child {
     margin-left: 14%;
 }
+.notice {
+    margin: 0;
+    padding: 0 14% 16px;
+    font-size: 12px;
+    line-height: 150%;
+}
+
 .copy {
     color: #aaaaaa;
     width: max-content;
