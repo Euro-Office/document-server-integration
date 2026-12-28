@@ -427,7 +427,7 @@ function getFileHostAllowList() {
 
 const fileHostAllowList = getFileHostAllowList();
 
-if (fileHostAllowList.length === 0) {
+if (fileHostAllowList.length === 0 && !configServer.get('internalSiteUrl')) {
   console.log('no host to fetch a file from is configured: set server.allowedFileHosts');
 }
 
@@ -446,8 +446,9 @@ function toInternalUrl(url) {
 }
 
 // /create and /restore fetch an address that the request names, and /restore
-// writes what it gets. Such a URL is fetched only when it names a configured
-// host over http or https. The check and the fetch have to see the same URL:
+// writes what it gets. Such a URL is fetched only over http or https, when it
+// names a configured host or is a document server cache link. The check and the
+// fetch have to see the same URL:
 // urllib puts "http://" in front of text that does not start with a scheme, so
 // "\nhttp://allowed/" passed a check made on the raw text and was then fetched
 // from the host "http". The URL is parsed once here, and the normalised href
@@ -462,9 +463,17 @@ function getAllowedFetchUrl(rawUrl) {
   }
 
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return null;
-  if (!target.host || fileHostAllowList.indexOf(target.host.toLowerCase()) === -1) return null;
+  if (!target.host) return null;
 
-  return target.href;
+  // A document server cache link (what "Save copy as" and restoring a change
+  // send) carries the address the browser used, so it is fetched from
+  // internalSiteUrl, whether or not that host is listed. Only paths without an
+  // escaped dot, slash or backslash are taken, so they stay under /cache/files/.
+  if (configServer.get('internalSiteUrl') && target.pathname.indexOf('/cache/files/') !== -1) {
+    return /%2e|%2f|%5c/i.test(target.pathname) ? null : toInternalUrl(target.href);
+  }
+
+  return fileHostAllowList.indexOf(target.host.toLowerCase()) !== -1 ? target.href : null;
 }
 
 app.post('/create', (req, res) => {
