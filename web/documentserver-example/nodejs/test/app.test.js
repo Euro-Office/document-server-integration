@@ -22,10 +22,32 @@ let example;
 let base;
 
 before(async () => {
-  fileHost = http.createServer((req, res) => res.end('fetched'));
+  fileHost = http.createServer((req, res) => {
+    // also answers as the document server the formats come from
+    if (req.url === '/meta/formats') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify([{
+        name: 'docx', type: 'word', actions: ['view', 'edit'], convert: [], mime: [],
+      }]));
+      return;
+    }
+    if (req.url === '/meta/config') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({
+        langs: ['en'],
+        limits: { maxFileSize: 1000 },
+        urls: { command: 'command', converter: 'converter', api: 'api.js' },
+        authorization: { header: 'Authorization', prefix: 'Bearer ' },
+      }));
+      return;
+    }
+    res.end('fetched');
+  });
   fileHostUrl = await listen(fileHost);
   process.env.NODE_CONFIG = JSON.stringify({
-    server: { appName: 'test', storageFolder: storage, allowedFileHosts: [fileHostUrl] },
+    server: {
+      appName: 'test', storageFolder: storage, allowedFileHosts: [fileHostUrl], internalSiteUrl: fileHostUrl,
+    },
   });
   example = http.createServer(require('../app')); // eslint-disable-line global-require
   base = await listen(example);

@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 // get all the necessary values and modules
@@ -25,17 +26,135 @@ const fileUtility = require('./fileUtility');
 const guidManager = require('./guidManager');
 
 const siteUrl = configServer.get('siteUrl'); // the path to the editors installation
+const internalSiteUrl = configServer.get('internalSiteUrl');
 const cfgSignatureEnable = configServer.get('token.enable');
 const cfgSignatureUseForRequest = configServer.get('token.useforrequest');
-const cfgSignatureAuthorizationHeader = configServer.get('token.authorizationHeader');
-const cfgSignatureAuthorizationHeaderPrefix = configServer.get('token.authorizationHeaderPrefix');
 const cfgSignatureSecretExpiresIn = configServer.get('token.expiresIn');
 const cfgSignatureSecret = configServer.get('token.secret');
 const cfgSignatureSecretAlgorithmRequest = configServer.get('token.algorithmRequest');
 
+let configCache;
+let formatsCache;
+const pendingPromise = {
+  config: null,
+  formats: null,
+};
+
 const documentService = {};
 
 documentService.userIp = null;
+
+// The document server address the example itself sends requests to. Only the
+// configuration decides it: internalSiteUrl, else siteUrl when that is a full
+// http(s) URL. A relative siteUrl is not completed with the host a request
+// names, so a request can't choose where the example fetches from.
+documentService.getInternalSiteUrl = function getInternalSiteUrl(internal = internalSiteUrl, site = siteUrl) {
+  try {
+    const url = new URL(internal || site);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+  } catch {
+    // not an absolute URL
+  }
+  return null;
+};
+
+async function fetchMeta(path) {
+  if (pendingPromise[path]) return pendingPromise[path];
+
+  const base = documentService.getInternalSiteUrl();
+  if (!base) {
+    console.log(`Cannot get ${path}: set server.internalSiteUrl or an absolute server.siteUrl`);
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 2000);
+
+  pendingPromise[path] = fetch(base + path, {
+    signal: controller.signal,
+  })
+    .then((r) => {
+      clearTimeout(timeoutId);
+      let data;
+      try {
+        if (r.status !== 200) throw new Error(`Failed to get ${path}. Response status: ${r.status}`);
+        data = r.json();
+      } catch (e) {
+        console.log(e.message);
+      }
+      return data;
+    })
+    .then((data) => {
+      pendingPromise[path] = null;
+      return data;
+    })
+    .catch((e) => {
+      clearTimeout(timeoutId);
+      if (e.name === 'AbortError') {
+        console.log(`Request to ${path} timed out`);
+      } else {
+        console.log(`Failed to get ${path}. ${e}`);
+      }
+      pendingPromise[path] = null;
+      return null;
+    });
+
+  return pendingPromise[path];
+}
+
+documentService.config = async function config() {
+  if (!configCache) {
+    configCache = await fetchMeta(configServer.configUrl || 'meta/config');
+
+    if (!configCache) {
+      return {
+        langObject: [],
+        limits: {
+          maxFileSize: 0,
+        },
+        urls: {
+          command: '',
+          converter: '',
+          api: '',
+        },
+        // the document server's defaults: an empty header name makes req.get throw
+        authorization: {
+          header: 'Authorization',
+          prefix: 'Bearer ',
+        },
+      };
+    }
+
+    configCache.langObject = ['en', ...configCache.langs.filter((v) => v !== 'en')];
+
+    // a config from before the meta keeps languages as a code to name map
+    if (Array.isArray(configServer.languages)) {
+      configCache.langObject.push(...configServer.languages);
+    }
+
+    setTimeout(() => {
+      configCache = null;
+    }, 1000 * 60 * 60);
+  }
+
+  return configCache;
+};
+
+documentService.formats = async function formats() {
+  if (!formatsCache) {
+    formatsCache = await fetchMeta(configServer.formatsUrl || 'meta/formats');
+
+    if (!formatsCache) {
+      return [];
+    }
+
+    setTimeout(() => {
+      formatsCache = null;
+    }, 1000 * 60 * 60);
+  }
+
+  return formatsCache;
+};
 
 // get the url of the converted file (synchronous)
 documentService.getConvertedUriSync = function getConvertedUriSync(
@@ -51,7 +170,7 @@ documentService.getConvertedUriSync = function getConvertedUriSync(
 };
 
 // get the url of the converted file
-documentService.getConvertedUri = function getConvertedUri(
+documentService.getConvertedUri = async function getConvertedUri(
   documentUri,
   fromExtension,
   toExtension,
@@ -62,49 +181,56 @@ documentService.getConvertedUri = function getConvertedUri(
   lang = null,
   filename = null,
 ) {
-  // get the current document extension
-  const fromExt = fromExtension || fileUtility.getFileExtension(documentUri, false, true);
+  try {
+    // get the current document extension
+    const fromExt = fromExtension || fileUtility.getFileExtension(documentUri, false, true);
 
-  // get the current document name or uuid
-  const title = filename || fileUtility.getFileNameFromUrl(documentUri) || guidManager.newGuid();
+    // get the current document name or uuid
+    const title = filename || fileUtility.getFileNameFromUrl(documentUri) || guidManager.newGuid();
 
-  // generate the document key value
-  const revisionId = documentService.generateRevisionId(documentRevisionId || documentUri);
+    // generate the document key value
+    const revisionId = documentService.generateRevisionId(documentRevisionId || documentUri);
 
-  const params = { // write all the conversion parameters to the params dictionary
-    async,
-    url: documentUri,
-    outputtype: toExtension.replace('.', ''),
-    filetype: fromExt.replace('.', ''),
-    title,
-    key: revisionId,
-    password: filePass,
-    region: lang,
-  };
+    const params = { // write all the conversion parameters to the params dictionary
+      async,
+      url: documentUri,
+      outputtype: toExtension.replace('.', ''),
+      filetype: fromExt.replace('.', ''),
+      title,
+      key: revisionId,
+      password: filePass,
+      region: lang,
+    };
 
-  const uri = siteUrl + configServer.get('converterUrl'); // get the absolute converter url
-  const headers = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  };
+    // get the absolute converter url
+    const uri = siteUrl + (await documentService.config()).urls.converter.replace('/', '');
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    };
 
-  if (cfgSignatureEnable && cfgSignatureUseForRequest) { // if the signature is enabled and it can be used for request
-    // write signature authorization header
-    headers[cfgSignatureAuthorizationHeader] = cfgSignatureAuthorizationHeaderPrefix + this.fillJwtByUrl(uri, params);
-    params.token = documentService.getToken(params); // get token and save it to the parameters
+    if (cfgSignatureEnable && cfgSignatureUseForRequest) { // if the signature is enabled and it can be used for request
+      // write signature authorization header
+      const { authorization } = (await documentService.config());
+      headers[authorization.header] = authorization.prefix + this.fillJwtByUrl(uri, params);
+      params.token = documentService.getToken(params); // get token and save it to the parameters
+    }
+
+    // parse url to allow request by relative url after
+    // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
+    urllib.request(
+      urlModule.parse(uri),
+      {
+        method: 'POST',
+        headers,
+        data: params,
+      },
+      callback,
+    );
+  } catch (err) {
+    if (callback) callback(err);
+    else console.error(`getConvertedUri failed: ${err.message}`);
   }
-
-  // parse url to allow request by relative url after
-  // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
-  urllib.request(
-    urlModule.parse(uri),
-    {
-      method: 'POST',
-      headers,
-      data: params,
-    },
-    callback,
-  );
 };
 
 // generate the document key value
@@ -199,47 +325,56 @@ documentService.getResponseUri = function getResponseUri(json) {
 };
 
 // create a command request
-documentService.commandRequest = function commandRequest(method, documentRevisionId, callback, meta = null) {
-  const revisionId = documentService.generateRevisionId(documentRevisionId); // generate the document key value
-  const params = { // create a parameter object with command method and the document key value in it
-    c: method,
-    key: revisionId,
-  };
+documentService.commandRequest = async function commandRequest(method, documentRevisionId, callback, meta = null) {
+  try {
+    const revisionId = documentService.generateRevisionId(documentRevisionId); // generate the document key value
+    const params = { // create a parameter object with command method and the document key value in it
+      c: method,
+      key: revisionId,
+    };
 
-  if (meta) {
-    params.meta = meta;
+    if (meta) {
+      params.meta = meta;
+    }
+
+    // get the absolute command url
+    const uri = siteUrl + (await documentService.config()).urls.command.replace('/', '');
+    const headers = { // create a headers object
+      'Content-Type': 'application/json',
+    };
+    if (cfgSignatureEnable && cfgSignatureUseForRequest) {
+      const { authorization } = (await documentService.config());
+      headers[authorization.header] = authorization.prefix + this.fillJwtByUrl(uri, params);
+      params.token = documentService.getToken(params);
+    }
+
+    // parse url to allow request by relative url after
+    // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
+    urllib.request(
+      urlModule.parse(uri),
+      {
+        method: 'POST',
+        headers,
+        data: params,
+      },
+      callback,
+    );
+  } catch (err) {
+    if (callback) callback(err);
+    else console.error(`commandRequest failed: ${err.message}`);
   }
-
-  const uri = siteUrl + configServer.get('commandUrl'); // get the absolute command url
-  const headers = { // create a headers object
-    'Content-Type': 'application/json',
-  };
-  if (cfgSignatureEnable && cfgSignatureUseForRequest) {
-    headers[cfgSignatureAuthorizationHeader] = cfgSignatureAuthorizationHeaderPrefix + this.fillJwtByUrl(uri, params);
-    params.token = documentService.getToken(params);
-  }
-
-  // parse url to allow request by relative url after
-  // https://github.com/node-modules/urllib/pull/321/commits/514de1924bf17a38a6c2db2a22a6bc3494c0a959
-  urllib.request(
-    urlModule.parse(uri),
-    {
-      method: 'POST',
-      headers,
-      data: params,
-    },
-    callback,
-  );
 };
 
 // check jwt token headers
-documentService.checkJwtHeader = function checkJwtHeader(req) {
+documentService.checkJwtHeader = async function checkJwtHeader(req) {
   let decoded = null;
-  const authorization = req.get(cfgSignatureAuthorizationHeader); // get signature authorization header from the request
+  // get signature authorization header from the request
+  const authorization = req.get((await documentService.config()).authorization.header);
+  const authorizationPrefix = (await documentService.config()).authorization.prefix;
   // if authorization header exists and it starts with the authorization header prefix
-  if (authorization && authorization.startsWith(cfgSignatureAuthorizationHeaderPrefix)) {
+  if (authorization && authorization.startsWith(authorizationPrefix)) {
     // the resulting token starts after the authorization header prefix
-    const token = authorization.substring(cfgSignatureAuthorizationHeaderPrefix.length);
+    const token = authorization.substring(authorizationPrefix.length);
     try {
       decoded = jwt.verify(token, cfgSignatureSecret); // verify signature on jwt token using signature secret
     } catch (err) {

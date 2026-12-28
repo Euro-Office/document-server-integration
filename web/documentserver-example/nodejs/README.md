@@ -26,6 +26,8 @@ To connect the editors to your website, specify the path to the editors installa
 
 where the **documentserver** is the name of the server with the ONLYOFFICE Document Server installed, the **storageFolder** and **storagePath** are the paths where files will be created and stored. You can set an absolute path. For example, *D:\\\\folder*. Please note that on Windows OS the double backslash must be used as a separator.
 
+The example reads the supported formats, languages, maximum file size, service paths and JWT header from the document server's `meta/config` and `meta/formats`. It sends those requests to `internalSiteUrl` if set, else to `siteUrl` when that is a full URL; a relative `siteUrl` is never completed with the host a request names. With neither, the example starts with empty defaults (no formats, file size limit 0).
+
 When you pick **Create and open document from URL**, and when you restore a document from a URL, the example downloads that file itself. It only fetches from the hosts listed in `allowedFileHosts`, and from the host of `siteUrl` when `siteUrl` is a full URL:
 
 ```

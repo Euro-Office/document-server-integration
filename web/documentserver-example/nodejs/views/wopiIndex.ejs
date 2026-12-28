@@ -95,8 +95,8 @@
                                             <span class="select-user">Language</span>
                                             <img class="info info-tooltip" data-id="language" data-tooltip="Choose the language for ONLYOFFICE editors interface" src="images/info.svg" />
                                             <select class="select-user collectable" name="lang" id="language">
-                                                <% Object.keys(languages).forEach(key => { %>
-                                                    <option value="<%= key %>"><%= languages[key] %></option>
+                                                <% languages.forEach(lang => { %>
+                                                    <option value="<%= lang %>"><%= lang %></option>
                                                 <% }) %>
                                             </select>
                                         </td>
