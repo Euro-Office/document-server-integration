@@ -117,3 +117,18 @@ test('example users get their editor settings', async () => {
   assert.doesNotMatch(await editor('uid-2'), /"disable"/);
   assert.match(await editor('uid-3'), /"submitForm": true/);
 });
+
+test('the start filling message shows the event data only when there is some', async () => {
+  const page = await (await fetch(`${base}/editor?fileName=doc.docx&userid=uid-1`, { headers })).text();
+  const [source] = page.match(/var onStartFilling = function\(event\) \{[\s\S]*?\n\s*\};/);
+  const messages = [];
+  // eslint-disable-next-line no-new-func
+  const onStartFilling = new Function('innerAlert', `${source} return onStartFilling;`)((m) => messages.push(m));
+
+  onStartFilling({});
+  onStartFilling({ data: { roles: 1 } });
+  assert.deepEqual(messages, [
+    'The form is ready to fill out.',
+    'The form is ready to fill out.\n{"roles":1}',
+  ]);
+});
