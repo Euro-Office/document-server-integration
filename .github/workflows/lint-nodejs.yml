@@ -10,7 +10,7 @@ on:
     paths: ['web/documentserver-example/nodejs/**']
 
 env:
-  NODE_VERSION: 16
+  NODE_VERSION: 24
 
 jobs:
   lint:
