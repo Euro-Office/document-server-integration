@@ -36,7 +36,11 @@ List every host you want to open a file from. The host a request names for itsel
 
 When `token.enable` and `token.useforrequest` are both on, the download link shown in the browser carries a token of its own, and that token is valid only for the file it was built for. Its lifetime is `token.downloadUrlExpiresIn`, one hour by default, which is longer than `token.expiresIn` because a link is clicked some time after the page was drawn. A token in the `Authorization` header must likewise name the file: the document server's own download token does, through the URL it signs, while any other token signed with the same secret is refused.
 
-If you want to experiment with the editor configuration, modify the [parameters](https://api.onlyoffice.com/docs/docs-api/usage-api/advanced-parameters/) in the *\views\editor.ejs* file.
+The WOPI pages read the discovery from `internalSiteUrl`, or from `siteUrl` when that is a full URL. A relative `siteUrl` is never completed with the host of a request, so with a relative `siteUrl` set `internalSiteUrl` to the address the example can reach the Document Server at.
+
+Behind a proxy, the example builds its own links from the `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Forwarded-Prefix` and `X-Forwarded-Path` headers. A value is used only if it is a plain `host[:port]`, `http` or `https`, or an absolute path without quotes, spaces, backslashes, `?` or `#`; otherwise the request's own host, scheme and path apply.
+
+If you want to experiment with the editor configuration, modify the [parameters](https://api.onlyoffice.com/docs/docs-api/usage-api/advanced-parameters/) in the `/editor` route of the *app.js* file.
 
 ### Step 3. Install Node.js environment
 

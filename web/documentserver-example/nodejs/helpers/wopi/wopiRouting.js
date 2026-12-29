@@ -49,7 +49,7 @@ exports.registerRoutes = function registerRoutes(app) {
     req.DocManager = new DocManager(req, res);
 
     // get the wopi discovery information
-    const actions = await utils.getDiscoveryInfo(req.DocManager);
+    const actions = await utils.getDiscoveryInfo();
     const wopiEnable = actions.length !== 0;
     const docsExtEdit = []; // Supported extensions for WOPI
     const editNewExts = {};
@@ -76,9 +76,9 @@ exports.registerRoutes = function registerRoutes(app) {
         const mobile = new RegExp(configServer.get('mobileRegEx'), 'i').test(req.get('User-Agent'));
         const ext = fileUtility.getFileExtension(file.name, true); // get an extension of each file
         // eslint-disable-next-line no-await-in-loop
-        file.actions = await utils.getActions(req.DocManager, ext); // get actions of the specified extension
+        file.actions = await utils.getActions(ext); // get actions of the specified extension
         // eslint-disable-next-line no-await-in-loop
-        file.defaultAction = await utils.getDefaultAction(req.DocManager, ext);// get the default action for extension
+        file.defaultAction = await utils.getDefaultAction(ext);// get the default action for extension
         if (mobile) {
           file.actions.forEach((act) => {
             if ((file.defaultAction.name === 'edit' || file.defaultAction.name === 'formsubmit')
@@ -121,7 +121,7 @@ exports.registerRoutes = function registerRoutes(app) {
 
     if (fileExt) { // if the file extension exists
       // get an action for the specified extension and name
-      const action = await utils.getAction(req.DocManager, fileExt, 'editnew');
+      const action = await utils.getAction(fileExt, 'editnew');
       const requestedFileName = utils.getEditNewFileName(`new.${fileExt}`, action);
       const fileName = req.DocManager.getCorrectName(requestedFileName);
       const redirectPath = `${req.DocManager.getServerUrl(true)}/wopi-action/`
@@ -139,7 +139,7 @@ exports.registerRoutes = function registerRoutes(app) {
       const user = users.getUser(req.query.userid); // get a user by the id
 
       // get an action for the specified extension and name
-      const action = await utils.getAction(req.DocManager, fileExt, req.query.action);
+      const action = await utils.getAction(fileExt, req.query.action);
 
       if (action && req.query.action === 'editnew') {
         fileName = req.DocManager.requestEditnew(req, req.DocManager.getCorrectName(fileName), user);

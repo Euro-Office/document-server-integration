@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 const config = require('config');
@@ -23,20 +24,23 @@ const xmlParser = require('fast-xml-parser');
 const he = require('he');
 const fileUtility = require('../fileUtility');
 
+const documentService = require('../documentService');
+
 const configServer = config.get('server');
-const siteUrl = configServer.get('siteUrl'); // the path to the editors installation
 
 let cache = null;
 
-const requestDiscovery = async function requestDiscovery(DocManager) {
-  let absSiteUrl = siteUrl;
-  if (absSiteUrl.indexOf('/') === 0) {
-    absSiteUrl = DocManager.getServerHost() + siteUrl;
+// discovery is read from the configured document server address only, never from one a request names
+const requestDiscovery = async function requestDiscovery() {
+  const base = documentService.getInternalSiteUrl();
+  if (!base) {
+    console.log('Cannot get the WOPI discovery: set server.internalSiteUrl or an absolute server.siteUrl');
+    return { actions: [], proofKey: null };
   }
 
   // eslint-disable-next-line no-unused-vars
   return new Promise((resolve, reject) => {
-    const uri = absSiteUrl + configServer.get('wopi.discovery');
+    const uri = new URL(configServer.get('wopi.discovery'), base).href;
     const actions = [];
     let proofKey = null;
 
@@ -89,13 +93,13 @@ const requestDiscovery = async function requestDiscovery(DocManager) {
   });
 };
 
-const getDiscovery = async function getDiscovery(DocManager) {
+const getDiscovery = async function getDiscovery() {
   let discovery = {};
 
   if (cache) return cache;
 
   try {
-    discovery = await requestDiscovery(DocManager);
+    discovery = await requestDiscovery();
   } catch (e) {
     return discovery;
   }
@@ -110,22 +114,22 @@ const getDiscovery = async function getDiscovery(DocManager) {
 };
 
 // get the wopi discovery actions information
-const getDiscoveryInfo = async function getDiscoveryInfo(DocManager) {
-  const discovery = await getDiscovery(DocManager);
+const getDiscoveryInfo = async function getDiscoveryInfo() {
+  const discovery = await getDiscovery();
 
   return discovery.actions;
 };
 
 // get the wopi discovery proof key
-const getProofKey = async function getProofKey(DocManager) {
-  const discovery = await getDiscovery(DocManager);
+const getProofKey = async function getProofKey() {
+  const discovery = await getDiscovery();
 
   return discovery.proofKey;
 };
 
 // get actions of the specified extension
-const getActions = async function getActions(DocManager, ext) {
-  const actions = await getDiscoveryInfo(DocManager); // get the wopi discovery information
+const getActions = async function getActions(ext) {
+  const actions = await getDiscoveryInfo(); // get the wopi discovery information
   const filtered = [];
 
   actions.forEach((action) => { // and filter it by the specified extention
@@ -138,8 +142,8 @@ const getActions = async function getActions(DocManager, ext) {
 };
 
 // get an action for the specified extension and name
-const getAction = async function getAction(DocManager, ext, name) {
-  const actions = await getDiscoveryInfo(DocManager);
+const getAction = async function getAction(ext, name) {
+  const actions = await getDiscoveryInfo();
   let act = null;
 
   actions.forEach((action) => {
@@ -152,8 +156,8 @@ const getAction = async function getAction(DocManager, ext, name) {
 };
 
 // get the default action for the specified extension
-const getDefaultAction = async function getDefaultAction(DocManager, ext) {
-  const actions = await getDiscoveryInfo(DocManager);
+const getDefaultAction = async function getDefaultAction(ext) {
+  const actions = await getDiscoveryInfo();
   let act = null;
 
   actions.forEach((action) => {

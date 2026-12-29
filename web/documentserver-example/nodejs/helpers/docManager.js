@@ -213,20 +213,34 @@ DocManager.prototype.getServerUrl = function getServerUrl(forDocumentServer) {
     ? configServer.get('exampleUrl') : this.getServerPath();
 };
 
+const headerSyntax = {
+  host: /^(?:[\w.-]+|\[[\da-fA-F:.]+\])(?::\d{1,5})?$/,
+  proto: /^https?$/,
+  path: /^\/[\w\-.~!$&()*+,;=:@%/]*$/,
+};
+
+// the header value when it is a plain host[:port], http or https, or an absolute path, otherwise undefined
+DocManager.validHeader = function validHeader(value, kind) {
+  return typeof value === 'string' && headerSyntax[kind].test(value) ? value : undefined;
+};
+
 // get server address from the request
 DocManager.prototype.getServerPath = function getServerPath() {
-  return this.getServerHost() + (this.req.headers['x-forwarded-path'] || this.req.baseUrl);
+  return this.getServerHost()
+    + (DocManager.validHeader(this.req.headers['x-forwarded-path'], 'path') ?? this.req.baseUrl);
 };
 
 // get host address from the request
 DocManager.prototype.getServerHost = function getServerHost() {
-  return `${this.getProtocol()}://${this.req.headers['x-forwarded-host'] || this.req.headers.host}`
-    + `${this.req.headers['x-forwarded-prefix'] || ''}`;
+  const { headers } = this.req;
+  const host = DocManager.validHeader(headers['x-forwarded-host'], 'host')
+    ?? DocManager.validHeader(headers.host, 'host') ?? 'localhost';
+  return `${this.getProtocol()}://${host}${DocManager.validHeader(headers['x-forwarded-prefix'], 'path') ?? ''}`;
 };
 
 // get protocol from the request
 DocManager.prototype.getProtocol = function getProtocol() {
-  return this.req.headers['x-forwarded-proto'] || this.req.protocol;
+  return DocManager.validHeader(this.req.headers['x-forwarded-proto'], 'proto') ?? this.req.protocol;
 };
 
 // get callback url

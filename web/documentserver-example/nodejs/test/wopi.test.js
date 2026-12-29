@@ -27,14 +27,21 @@ const wopiSrcFile = (html) => {
 };
 
 let mockDs;
+let otherHost;
+let otherHostHits = 0;
+let otherHostUrl;
 let example;
 let base;
 
 before(async () => {
   mockDs = http.createServer((req, res) => res.end(discovery));
   const dsUrl = await listen(mockDs);
+  otherHost = http.createServer((req, res) => { otherHostHits += 1; res.end(discovery); });
+  otherHostUrl = await listen(otherHost);
   process.env.NODE_CONFIG = JSON.stringify({
-    server: { appName: 'test', siteUrl: `${dsUrl}/`, storageFolder: storage },
+    server: {
+      appName: 'test', siteUrl: '/', internalSiteUrl: `${dsUrl}/`, storageFolder: storage,
+    },
   });
   example = http.createServer(require('../app')); // eslint-disable-line global-require
   base = await listen(example);
@@ -44,7 +51,16 @@ after(() => {
   example.closeAllConnections();
   example.close();
   mockDs.close();
+  otherHost.close();
   fs.rmSync(storage, { recursive: true, force: true });
+});
+
+test('discovery is read from the configured address, not from forwarded headers', async () => {
+  const html = await (await fetch(`${base}/wopi`, {
+    headers: { 'X-Forwarded-Host': new URL(otherHostUrl).host, 'X-Forwarded-Prefix': '/other' },
+  })).text();
+  assert.match(html, /wopi-new\?fileExt=docx/);
+  assert.equal(otherHostHits, 0);
 });
 
 test('index lists one create link per target extension', async () => {

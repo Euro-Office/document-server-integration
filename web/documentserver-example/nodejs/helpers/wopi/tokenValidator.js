@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 const wopiValidator = require('@mercadoeletronico/wopi-proof-validator');
@@ -24,7 +25,7 @@ const utils = require('./utils');
 exports.isValidToken = async (req, res, next) => {
   try {
     req.DocManager = new DocManager(req, res);
-    const proofKey = await utils.getProofKey(req.DocManager);
+    const proofKey = await utils.getProofKey();
     if (!proofKey) {
       next();
       return;
