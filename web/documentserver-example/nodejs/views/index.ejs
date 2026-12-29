@@ -384,6 +384,7 @@
                         <td>
                             <a href="mailto:sales@onlyoffice.com">Submit your request</a>
                         </td>
+                        <td id="dsVersion"></td>
                         <td class="copy">
                             &copy; Ascensio Systems SIA 2026. All rights reserved.
                         </td>
@@ -406,6 +407,9 @@
     <script type="text/javascript">
         var UrlConverter = "convert";
         var UrlEditor = "editor";
+        jq.post("command", { c: "version" }, function (data) {
+            if (data.version) jq("#dsVersion").text("Document Server " + data.version);
+        });
     </script>
 </body>
 </html>

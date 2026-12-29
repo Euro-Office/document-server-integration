@@ -1,0 +1,234 @@
+/* SPDX-FileCopyrightText: 2026 Euro-Office contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+:root {
+    --debug-width: min(380px, 50vw);
+}
+
+body.debug-open .form {
+    margin-right: var(--debug-width);
+}
+
+#debugDrawer {
+    color: #333333;
+    font-family: "Open Sans", Arial, sans-serif;
+    font-size: 12px;
+}
+
+#debugDrawer button,
+#debugDrawer input {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+}
+
+#debugDrawer .debug-handle {
+    position: fixed;
+    bottom: 64px;
+    right: 0;
+    z-index: 1001;
+    padding: 10px 4px;
+    border: 1px solid #AAAAAA;
+    border-right: 0;
+    border-radius: 3px 0 0 3px;
+    background: #F5F5F5;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    opacity: 0.35;
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+#debugDrawer .debug-handle:hover,
+#debugDrawer.open .debug-handle {
+    opacity: 1;
+}
+
+#debugDrawer.open .debug-handle {
+    right: var(--debug-width);
+}
+
+#debugDrawer .debug-panel {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    box-sizing: border-box;
+    width: var(--debug-width);
+    flex-direction: column;
+    background: #FFFFFF;
+    border-left: 1px solid #E2E2E2;
+}
+
+#debugDrawer.open .debug-panel {
+    display: flex;
+}
+
+#debugDrawer .debug-tabs {
+    display: flex;
+    gap: 16px;
+    padding: 0 12px;
+    border-bottom: 1px solid #E2E2E2;
+}
+
+#debugDrawer .debug-tabs button {
+    margin-bottom: -1px;
+    padding: 10px 2px 8px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#debugDrawer .debug-tabs button:hover,
+#debugDrawer .debug-tabs button.active {
+    color: #0082C9;
+}
+
+#debugDrawer .debug-tabs button.active {
+    border-bottom-color: #0082C9;
+}
+
+#debugDrawer .debug-badge:not(:empty) {
+    margin-left: 4px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: #EFEFEF;
+    color: #666666;
+    font-size: 10px;
+}
+
+#debugDrawer section {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+#debugDrawer section[hidden] {
+    display: none;
+}
+
+#debugDrawer .debug-toolbar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 10px 12px;
+    border-bottom: 1px solid #E2E2E2;
+}
+
+#debugDrawer .debug-wrap {
+    flex-wrap: wrap;
+}
+
+#debugDrawer .debug-button {
+    padding: 4px 8px;
+    border: 1px solid #AAAAAA;
+    border-radius: 3px;
+    background: #FFFFFF;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#debugDrawer .debug-button:hover {
+    border-color: #0082C9;
+    color: #0082C9;
+}
+
+#debugDrawer .debug-filter {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 1px solid #AAAAAA;
+    border-radius: 3px;
+}
+
+#debugDrawer .debug-filter:focus {
+    border-color: #0082C9;
+    outline: none;
+}
+
+#debugDrawer .debug-toolbar .debug-hint {
+    flex: 1;
+}
+
+#debugDrawer .debug-hint {
+    margin: 0;
+    color: #666666;
+}
+
+#debugDrawer p.debug-hint {
+    padding: 10px 12px;
+}
+
+#debugDrawer .debug-list {
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+#debugDrawer .debug-list li,
+#debugDrawer .debug-entry summary {
+    display: flex;
+    gap: 8px;
+    padding: 4px 12px;
+    border-bottom: 1px solid #F5F5F5;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+#debugDrawer .debug-entry summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+#debugDrawer .debug-entry summary::-webkit-details-marker {
+    display: none;
+}
+
+#debugDrawer .debug-entry summary:hover,
+#debugDrawer .debug-list li:hover {
+    background: #F5F5F5;
+}
+
+#debugDrawer .debug-time {
+    color: #AAAAAA;
+    font-variant-numeric: tabular-nums;
+}
+
+#debugDrawer .debug-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #666666;
+    font-family: Menlo, Consolas, monospace;
+    font-size: 11px;
+}
+
+#debugDrawer .debug-error b,
+#debugDrawer .debug-error.debug-hint {
+    color: #CB0000;
+}
+
+#debugDrawer .debug-entry pre {
+    margin: 0;
+    padding: 8px 12px;
+    background: #F5F5F5;
+    border-bottom: 1px solid #E2E2E2;
+    font-family: Menlo, Consolas, monospace;
+    font-size: 11px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
