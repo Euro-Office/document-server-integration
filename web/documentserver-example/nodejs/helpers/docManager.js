@@ -269,16 +269,14 @@ DocManager.prototype.getCreateUrl = function getCreateUrl(docType, userid, type,
 // get url to download a file
 DocManager.prototype.getDownloadUrl = function getDownloadUrl(fileName, forDocumentServer) {
   const server = this.getServerUrl(forDocumentServer);
-  let handler = `/download?fileName=${encodeURIComponent(fileName)}`;
-  if (forDocumentServer) {
-    const hostAddress = this.curUserHostAddress();
-    handler += `&useraddress=${encodeURIComponent(hostAddress)}`;
-  } else if (cfgSignatureEnable && cfgSignatureUseForRequest) {
+  let handler = `/download?fileName=${encodeURIComponent(fileName)}`
+    + `&useraddress=${encodeURIComponent(this.curUserHostAddress())}`;
+  if (!forDocumentServer && cfgSignatureEnable && cfgSignatureUseForRequest) {
     // A request coming from the document server is signed by it. A link opened by
     // the browser can carry no Authorization header, so it gets a token of its own
-    // in the query instead; /download requires one whenever requests are signed.
+    // in the query instead, naming the link it was issued for.
     handler += `&token=${encodeURIComponent(jwt.sign(
-      { fileName },
+      { url: handler },
       cfgSignatureSecret,
       { expiresIn: cfgDownloadUrlExpiresIn },
     ))}`;

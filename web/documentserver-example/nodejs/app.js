@@ -192,57 +192,40 @@ app.delete('/forgotten', (req, res) => { // define a handler for removing forgot
   }
 });
 
+// Every token the example signs or receives uses one secret, so a valid signature
+// alone does not say what a token is for. A token is accepted only for the route and
+// the query values it was issued for: a link token names them in its url claim, the
+// document server signs {payload: {url}} with the url it fetches. Any other token,
+// such as the editor config token every browser sees, is refused.
+function isTokenForRequest(req, route, names) {
+  const authorization = req.get(cfgSignatureAuthorizationHeader);
+  const fromHeader = !!authorization && authorization.startsWith(cfgSignatureAuthorizationHeaderPrefix);
+  try {
+    const payload = jwt.verify(
+      fromHeader ? authorization.substring(cfgSignatureAuthorizationHeaderPrefix.length) : req.query.token,
+      cfgSignatureSecret,
+    );
+    const signedUrl = new URL(fromHeader ? payload.payload?.url : payload.url, 'http://link/');
+    return signedUrl.pathname.endsWith(route)
+      && names.every((name) => typeof req.query[name] === 'string'
+        && signedUrl.searchParams.get(name) === req.query[name]);
+  } catch (err) {
+    // the token is a credential, so the log names the error without echoing it
+    console.log(`checkJwtHeader error: name = ${err.name} message = ${err.message}`);
+    return false;
+  }
+}
+
 app.get('/download', (req, res) => { // define a handler for downloading files
   req.DocManager = new DocManager(req, res);
 
   const fileName = fileUtility.getFileName(req.query.fileName);
   const userAddress = req.query.useraddress;
-  let token = '';
 
-  // Whether a token is needed depends on the configuration alone. It used to
-  // also require useraddress to be present, which left the file readable to
-  // anybody who simply did not send that parameter.
-  if (cfgSignatureEnable && cfgSignatureUseForRequest) {
-    const authorization = req.get(cfgSignatureAuthorizationHeader);
-    let fromQuery = false;
-    if (authorization && authorization.startsWith(cfgSignatureAuthorizationHeaderPrefix)) {
-      token = authorization.substring(cfgSignatureAuthorizationHeaderPrefix.length);
-    } else if (req.query.token) {
-      // A download opened by the browser carries no Authorization header, so the
-      // link built for it puts the token in the query.
-      token = req.query.token;
-      fromQuery = true;
-    }
-
-    try {
-      const payload = jwt.verify(token, cfgSignatureSecret);
-      // A signature says who signed the token, not which file it was meant for,
-      // and every token this example signs or receives uses the same secret. So
-      // the token has to name the file it is used for, otherwise one token opens
-      // every document in the storage folder. A link token names it in fileName;
-      // the document server signs {payload: {url}} with the url it fetches. Any
-      // other shape, such as the editor config token every browser sees, names
-      // no file and is refused.
-      let tokenFileName = '';
-      if (fromQuery) {
-        if (payload && typeof payload.fileName === 'string') tokenFileName = payload.fileName;
-      } else if (payload && payload.payload && typeof payload.payload.url === 'string') {
-        const { query } = urlModule.parse(payload.payload.url, true);
-        if (typeof query.fileName === 'string') tokenFileName = query.fileName;
-      }
-      tokenFileName = fileUtility.getFileName(tokenFileName);
-      if (tokenFileName !== fileName) {
-        console.log(`download refused: token was issued for ${tokenFileName}`);
-        res.sendStatus(403);
-        return;
-      }
-    } catch (err) {
-      // The token is a credential and now arrives from the query as well, so the
-      // failure log names the error without echoing what was refused.
-      console.log(`checkJwtHeader error: name = ${err.name} message = ${err.message}`);
-      res.sendStatus(403);
-      return;
-    }
+  if (cfgSignatureEnable && cfgSignatureUseForRequest
+    && !isTokenForRequest(req, '/download', ['fileName', 'useraddress'])) {
+    res.sendStatus(403);
+    return;
   }
 
   // get the path to the force saved document version
@@ -268,21 +251,10 @@ app.get('/data', (req, res) => { // define a handler for getting sample ai form 
 
 app.get('/history', (req, res) => {
   req.DocManager = new DocManager(req, res);
-  if (cfgSignatureEnable && cfgSignatureUseForRequest) {
-    const authorization = req.get(cfgSignatureAuthorizationHeader);
-    if (authorization && authorization.startsWith(cfgSignatureAuthorizationHeaderPrefix)) {
-      const token = authorization.substring(cfgSignatureAuthorizationHeaderPrefix.length);
-      try {
-        jwt.verify(token, cfgSignatureSecret);
-      } catch (err) {
-        console.log(`checkJwtHeader error: name = ${err.name} message = ${err.message} token = ${token}`);
-        res.sendStatus(403);
-        return;
-      }
-    } else {
-      res.sendStatus(403);
-      return;
-    }
+  if (cfgSignatureEnable && cfgSignatureUseForRequest
+    && !isTokenForRequest(req, '/history', ['fileName', 'useraddress', 'ver', 'file'])) {
+    res.sendStatus(403);
+    return;
   }
 
   const { fileName } = req.query;

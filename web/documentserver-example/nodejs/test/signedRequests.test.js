@@ -38,6 +38,10 @@ before(async () => {
   fs.mkdirSync(userFolder, { recursive: true });
   fs.writeFileSync(path.join(userFolder, 'doc.docx'), 'current');
   fs.writeFileSync(path.join(userFolder, unusualName), 'current');
+  fs.mkdirSync(path.join(userFolder, 'doc.docx-history', '1'), { recursive: true });
+  fs.writeFileSync(path.join(userFolder, 'doc.docx-history', '1', 'prev.docx'), 'version 1');
+  fs.mkdirSync(path.join(storage, 'other'));
+  fs.writeFileSync(path.join(storage, 'other', 'doc.docx'), 'other folder');
 });
 
 after(() => {
@@ -46,9 +50,9 @@ after(() => {
   fs.rmSync(storage, { recursive: true, force: true });
 });
 
-const openEditor = async (fileName, requestHeaders) => {
+const openEditor = async (fileName, requestHeaders, query = `&action=${action}`) => {
   const res = await fetch(
-    `${base}/editor?fileName=${encodeURIComponent(fileName)}&userid=uid-1&action=${action}`,
+    `${base}/editor?fileName=${encodeURIComponent(fileName)}&userid=uid-1${query}`,
     { headers: requestHeaders },
   );
   assert.equal(res.status, 200);
@@ -84,4 +88,48 @@ test('editor page script block parses back to the signed config', async () => {
   assert.equal(config.editorConfig.actionLink.bookmark, '</script><script>window.injected=1</script>\u2028');
   assert.doesNotMatch(html, /<script>window\.injected/);
   assert.doesNotMatch(html, /\u2028/);
+});
+
+// a token as the document server signs it for a url it fetches
+const serverToken = (url) => jwt.sign({ payload: { url } }, secret);
+const withToken = (url, token) => fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+
+test('download link token is accepted only for the folder it was issued for', async () => {
+  const { config } = await openEditor('doc.docx', headers, '&directUrl=true');
+  const link = new URL(config.document.directUrl);
+  assert.equal(link.searchParams.get('useraddress'), 'tester');
+
+  assert.equal(await (await fetch(link)).text(), 'current');
+  link.searchParams.set('useraddress', 'other');
+  assert.equal((await fetch(link)).status, 403);
+  link.searchParams.delete('useraddress');
+  assert.equal((await fetch(link, { headers: { 'X-Forwarded-For': 'other' } })).status, 403);
+});
+
+test('download header token is accepted only for the folder it names', async () => {
+  const url = `${base}/download?fileName=doc.docx&useraddress=other`;
+  const ownFolder = `${base}/download?fileName=doc.docx&useraddress=tester`;
+
+  assert.equal(await (await withToken(url, serverToken(url))).text(), 'other folder');
+  assert.equal((await withToken(ownFolder, serverToken(url))).status, 403);
+});
+
+test('history accepts only a token issued for that version of that file', async () => {
+  const historyObj = await (await fetch(`${base}/historyObj`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileName: 'doc.docx' }),
+  })).json();
+  const { url } = historyObj.historyData[0];
+  assert.match(url, /\/history\?/);
+
+  assert.equal(await (await withToken(url, serverToken(url))).text(), 'version 1');
+
+  const otherFile = url.replace('fileName=doc.docx', 'fileName=prev.docx');
+  assert.equal((await withToken(otherFile, serverToken(url))).status, 403);
+  const otherPurpose = url.replace('/history?', '/download?');
+  assert.equal((await withToken(url, serverToken(otherPurpose))).status, 403);
+  const editorToken = (await openEditor('doc.docx', headers)).config.token;
+  assert.equal((await withToken(url, editorToken)).status, 403);
+  assert.equal((await fetch(url)).status, 403);
 });
