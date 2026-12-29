@@ -113,3 +113,39 @@ test('a closed response closes the file it was sent from', async () => {
   ]);
   assert.equal(closed, true);
 });
+
+test('forwarded headers are used only when they are a plain host, scheme or path', () => {
+  const valid = (kind, values) => values.map((v) => DocManager.validHeader(v, kind));
+  const hosts = ['example.com', 'example.com:8080', 'eo_example-1', '127.0.0.1:80', '[::1]:443'];
+  const protos = ['http', 'https'];
+  const paths = ['/', '/example', '/ds/example/', '/a%20b'];
+  assert.deepEqual(valid('host', hosts), hosts);
+  assert.deepEqual(valid('proto', protos), protos);
+  assert.deepEqual(valid('path', paths), paths);
+
+  const invalid = (kind, values) => values.forEach((v) => assert.equal(DocManager.validHeader(v, kind), undefined, v));
+  invalid('host', ['', 'a b', 'a"b', 'a/b', 'a.com, b.com', 'a@b', 'a:b:c', 'a\\b', undefined, ['a']]);
+  invalid('proto', ['', 'ftp', 'javascript', 'http:', 'https, http']);
+  invalid('path', ['', 'example', '"}', '/a"b', "/a'b", '/a b', '/a\\b', '/a\tb', '/a?b', '/a#b', '/a<b', '/a\u2028']);
+});
+
+test('server address falls back to the request host for malformed forwarded headers', () => {
+  const dm = (headers) => new DocManager({ headers, protocol: 'http', baseUrl: '/example' }, {});
+  const host = { host: 'docs.test:8080' };
+
+  assert.equal(dm({
+    ...host,
+    'x-forwarded-host': 'proxy.test',
+    'x-forwarded-proto': 'https',
+    'x-forwarded-prefix': '/ds',
+    'x-forwarded-path': '/ds/example',
+  }).getServerPath(), 'https://proxy.test/ds/ds/example');
+  assert.equal(dm({
+    ...host,
+    'x-forwarded-host': 'evil"},{"a',
+    'x-forwarded-proto': 'javascript',
+    'x-forwarded-prefix': '"},"x":{"a',
+    'x-forwarded-path': '/x y',
+  }).getServerPath(), 'http://docs.test:8080/example');
+  assert.equal(dm({ host: 'a"b' }).getServerHost(), 'http://localhost');
+});

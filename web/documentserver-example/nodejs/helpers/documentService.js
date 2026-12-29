@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
+ * Modified by Euro-Office contributors
  */
 
 // get all the necessary values and modules
@@ -25,6 +26,7 @@ const fileUtility = require('./fileUtility');
 const guidManager = require('./guidManager');
 
 const siteUrl = configServer.get('siteUrl'); // the path to the editors installation
+const internalSiteUrl = configServer.get('internalSiteUrl');
 const cfgSignatureEnable = configServer.get('token.enable');
 const cfgSignatureUseForRequest = configServer.get('token.useforrequest');
 const cfgSignatureAuthorizationHeader = configServer.get('token.authorizationHeader');
@@ -36,6 +38,20 @@ const cfgSignatureSecretAlgorithmRequest = configServer.get('token.algorithmRequ
 const documentService = {};
 
 documentService.userIp = null;
+
+// The document server address the example itself sends requests to. Only the
+// configuration decides it: internalSiteUrl, else siteUrl when that is a full
+// http(s) URL. A relative siteUrl is not completed with the host a request
+// names, so a request can't choose where the example fetches from.
+documentService.getInternalSiteUrl = function getInternalSiteUrl(internal = internalSiteUrl, site = siteUrl) {
+  try {
+    const url = new URL(internal || site);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+  } catch {
+    // not an absolute URL
+  }
+  return null;
+};
 
 // get the url of the converted file (synchronous)
 documentService.getConvertedUriSync = function getConvertedUriSync(

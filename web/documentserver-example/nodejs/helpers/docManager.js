@@ -213,20 +213,34 @@ DocManager.prototype.getServerUrl = function getServerUrl(forDocumentServer) {
     ? configServer.get('exampleUrl') : this.getServerPath();
 };
 
+const headerSyntax = {
+  host: /^(?:[\w.-]+|\[[\da-fA-F:.]+\])(?::\d{1,5})?$/,
+  proto: /^https?$/,
+  path: /^\/[\w\-.~!$&()*+,;=:@%/]*$/,
+};
+
+// the header value when it is a plain host[:port], http or https, or an absolute path, otherwise undefined
+DocManager.validHeader = function validHeader(value, kind) {
+  return typeof value === 'string' && headerSyntax[kind].test(value) ? value : undefined;
+};
+
 // get server address from the request
 DocManager.prototype.getServerPath = function getServerPath() {
-  return this.getServerHost() + (this.req.headers['x-forwarded-path'] || this.req.baseUrl);
+  return this.getServerHost()
+    + (DocManager.validHeader(this.req.headers['x-forwarded-path'], 'path') ?? this.req.baseUrl);
 };
 
 // get host address from the request
 DocManager.prototype.getServerHost = function getServerHost() {
-  return `${this.getProtocol()}://${this.req.headers['x-forwarded-host'] || this.req.headers.host}`
-    + `${this.req.headers['x-forwarded-prefix'] || ''}`;
+  const { headers } = this.req;
+  const host = DocManager.validHeader(headers['x-forwarded-host'], 'host')
+    ?? DocManager.validHeader(headers.host, 'host') ?? 'localhost';
+  return `${this.getProtocol()}://${host}${DocManager.validHeader(headers['x-forwarded-prefix'], 'path') ?? ''}`;
 };
 
 // get protocol from the request
 DocManager.prototype.getProtocol = function getProtocol() {
-  return this.req.headers['x-forwarded-proto'] || this.req.protocol;
+  return DocManager.validHeader(this.req.headers['x-forwarded-proto'], 'proto') ?? this.req.protocol;
 };
 
 // get callback url
@@ -255,16 +269,14 @@ DocManager.prototype.getCreateUrl = function getCreateUrl(docType, userid, type,
 // get url to download a file
 DocManager.prototype.getDownloadUrl = function getDownloadUrl(fileName, forDocumentServer) {
   const server = this.getServerUrl(forDocumentServer);
-  let handler = `/download?fileName=${encodeURIComponent(fileName)}`;
-  if (forDocumentServer) {
-    const hostAddress = this.curUserHostAddress();
-    handler += `&useraddress=${encodeURIComponent(hostAddress)}`;
-  } else if (cfgSignatureEnable && cfgSignatureUseForRequest) {
+  let handler = `/download?fileName=${encodeURIComponent(fileName)}`
+    + `&useraddress=${encodeURIComponent(this.curUserHostAddress())}`;
+  if (!forDocumentServer && cfgSignatureEnable && cfgSignatureUseForRequest) {
     // A request coming from the document server is signed by it. A link opened by
     // the browser can carry no Authorization header, so it gets a token of its own
-    // in the query instead; /download requires one whenever requests are signed.
+    // in the query instead, naming the link it was issued for.
     handler += `&token=${encodeURIComponent(jwt.sign(
-      { fileName },
+      { url: handler },
       cfgSignatureSecret,
       { expiresIn: cfgDownloadUrlExpiresIn },
     ))}`;

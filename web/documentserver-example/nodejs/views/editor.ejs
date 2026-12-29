@@ -22,8 +22,9 @@
     * See the License for the specific language governing permissions and
     * limitations under the License.
     *
+    * Modified by Euro-Office contributors
     -->
-    <title><%- file.name %> - <%= appName %></title>
+    <title><%= file.name %> - <%= appName %></title>
     <link rel="icon"
         href="images/<%- editor.documentType %>.ico"
         type="image/x-icon" />
@@ -113,8 +114,8 @@
         };
 
         var onRequestHistory = function (event) {  // the user is trying to show the document version history
-            const fileName = "<%- file.name %>" || null;
-            const directUrl = "<%- file.directUrl %>" || null;
+            const fileName = <%- scriptJson(file.name) %> || null;
+            const directUrl = <%- scriptJson(file.directUrl) %> || null;
             const data = {
               fileName: fileName,
               directUrl: directUrl
@@ -145,8 +146,8 @@
         var onRequestRestore = function (event) { // the user is trying to restore file version
           const version = event.data.version;
           const url = event.data.url;
-          const fileName = "<%- file.name %>" || null;
-          const directUrl = "<%- file.directUrl %>" || null;
+          const fileName = <%- scriptJson(file.name) %> || null;
+          const directUrl = <%- scriptJson(file.directUrl) %> || null;
           const restoreData = {
             version: version,
             url: url,
@@ -214,19 +215,19 @@
         };
 
         var onRequestInsertImage = function(event) {  // the user is trying to insert an image by clicking the Image from Storage button
-            var data = <%- JSON.stringify(dataInsertImage) %>;
+            var data = <%- scriptJson(dataInsertImage) %>;
             data.c = event.data.c;
             docEditor.insertImage(data);  // insert an image into the file
         };
 
         var onRequestSelectDocument = function(event) {  // the user is trying to select document by clicking the Document from Storage button
-            var data = <%- JSON.stringify(dataDocument) %>;
+            var data = <%- scriptJson(dataDocument) %>;
             data.c = event.data.c;
             docEditor.setRequestedDocument(data);  // select a document
         };
 
         var onRequestSelectSpreadsheet = function (event) {  // the user is trying to select recipients data by clicking the Mail merge button
-            var data = <%- JSON.stringify(dataSpreadsheet) %>;
+            var data = <%- scriptJson(dataSpreadsheet) %>;
             data.c = event.data.c;
             docEditor.setRequestedSpreadsheet(data);  // insert recipient data for mail merge into the file
         };
@@ -239,11 +240,11 @@
             switch (c) {
                 case "filler":
                 case "protect":
-                    var users = <%- JSON.stringify(usersForProtect) %>;
+                    var users = <%- scriptJson(usersForProtect) %>;
                     break;
                 case "info":
                     users = [];
-                    var allUsers = <%- JSON.stringify(usersInfo) %>;
+                    var allUsers = <%- scriptJson(usersInfo) %>;
                     for (var i = 0; i < event.data.id.length; i++) {
                         for (var j = 0; j < allUsers.length; j++) {
                             if (allUsers[j].id == event.data.id[i]) {
@@ -254,7 +255,7 @@
                     }
                     break;
                 default:
-                    users = <%- JSON.stringify(usersForMentions) %>;
+                    users = <%- scriptJson(usersForMentions) %>;
             }
 
             if ((c === "protect" || c === "mention") && users && event.data.count) {
@@ -354,7 +355,7 @@
               }
               if (firstXlsxName) {
                 let data = {
-                  directUrl : "<%- file.directUrl %>" || false,
+                  directUrl : <%- scriptJson(file.directUrl) %> || false,
                   path : firstXlsxName
                 };
                 let xhr = new XMLHttpRequest();
@@ -439,9 +440,7 @@
             fixSize();
         };
 
-        config = {
-            <%- include("config") %>
-        };
+        config = <%- scriptJson(config) %>;
         config.events = {
             "onAppReady": onAppReady,
             "onDocumentReady": onDocumentReady,
@@ -457,7 +456,7 @@
             "onRequestOpen": onRequestOpen,
         };
 
-        if (<%- JSON.stringify(editor.userid) %> != null) {
+        if (<%- scriptJson(editor.userid) %> != null) {
             config.events.onRequestClose = onRequestClose;
             config.events.onRequestEditRights = onRequestEditRights;
             config.events.onRequestHistory = onRequestHistory;
@@ -471,7 +470,7 @@
             config.events.onRequestRefreshFile = onRequestRefreshFile;
             config.events.onRequestStartFilling = onRequestStartFilling;
             config.events.onStartFilling = onStartFilling;
-            if (<%- JSON.stringify(editor.userid) %> != "uid-3") {
+            if (<%- scriptJson(editor.userid) %> != "uid-3") {
                 config.events.onRequestHistoryClose = onRequestHistoryClose;
                 config.events.onRequestRestore = onRequestRestore;
             }
