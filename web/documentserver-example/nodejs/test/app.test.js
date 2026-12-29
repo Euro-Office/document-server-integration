@@ -115,7 +115,7 @@ test('example users get their editor settings', async () => {
   const anonymous = await editor('uid-0');
   assert.match(anonymous, /"disable":\["asc\.\{9DC93CDB-B576-4F0C-B55E-FCC9C48DD007\}"\]/);
   assert.doesNotMatch(await editor('uid-2'), /"disable"/);
-  assert.match(await editor('uid-3'), /"submitForm": true/);
+  assert.match(await editor('uid-3'), /"submitForm":true/);
 });
 
 test('the start filling message shows the event data only when there is some', async () => {

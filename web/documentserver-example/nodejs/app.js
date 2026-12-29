@@ -81,6 +81,9 @@ const app = express(); // create an application object
 app.disable('x-powered-by');
 app.set('views', path.join(__dirname, 'views')); // specify the path to the main template
 app.set('view engine', 'ejs'); // specify which template engine is used
+// JSON for a value written into a <script> block, escaped so that no character can close the block
+app.locals.scriptJson = (value) => JSON.stringify(value)
+  .replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*'); // allow any Internet domain to access the resources of this site
@@ -1286,10 +1289,10 @@ app.get('/editor', (req, res) => { // define a handler for editing document
     const lang = req.DocManager.getLang();
     const userDirectUrl = req.query.directUrl === 'true';
 
-    let actionData = 'null';
+    let actionData = null;
     if (req.query.action) {
       try {
-        actionData = JSON.stringify(JSON.parse(req.query.action));
+        actionData = JSON.parse(req.query.action);
       } catch (ex) {
         console.log(ex);
       }
@@ -1411,61 +1414,97 @@ app.get('/editor', (req, res) => { // define a handler for editing document
       pluginsConfig = { ...pluginsConfig, disable: ['asc.{9DC93CDB-B576-4F0C-B55E-FCC9C48DD007}'] };
     }
 
-    // file config data
+    // the editor config is built and signed as an object, so no value it carries can change its structure
+    const editorConfig = {
+      document: {
+        directUrl: userDirectUrl ? directUrl : '',
+        fileType: fileUtility.getFileExtension(fileName, true),
+        info: {
+          owner: 'Me',
+          uploaded: new Date().toDateString(),
+          favorite: user.favorite ?? null,
+        },
+        key,
+        permissions: {
+          chat: userid !== 'uid-0',
+          comment: mode !== 'view' && mode !== 'fillForms' && mode !== 'embedded' && mode !== 'blockcontent',
+          copy: !user.deniedPermissions.includes('copy'),
+          download: !user.deniedPermissions.includes('download'),
+          edit: canEdit && (mode === 'edit' || mode === 'view' || mode === 'filter' || mode === 'blockcontent'),
+          fillForms: mode !== 'view' && mode !== 'comment' && mode !== 'blockcontent',
+          modifyContentControl: mode !== 'blockcontent',
+          modifyFilter: mode !== 'filter',
+          print: !user.deniedPermissions.includes('print'),
+          review: canEdit && (mode === 'edit' || mode === 'review'),
+          reviewGroups,
+          commentGroups,
+          userInfoGroups,
+          protect: !user.deniedPermissions.includes('protect'),
+        },
+        referenceData: {
+          fileKey: userid !== 'uid-0'
+            ? JSON.stringify({ fileName, userAddress: req.DocManager.curUserHostAddress() }) : null,
+          instanceId: userid !== 'uid-0' ? req.DocManager.getInstanceId() : null,
+        },
+        title: fileName,
+        url,
+      },
+      documentType: fileType,
+      editorConfig: {
+        actionLink: actionData,
+        callbackUrl: req.DocManager.getCallback(fileName),
+        coEditing: mode === 'view' && userid === 'uid-0' ? { mode: 'strict', change: false } : null,
+        createUrl: userid !== 'uid-0' ? createUrl : null,
+        customization: {
+          about: true,
+          comments: true,
+          close: user.close,
+          feedback: true,
+          features: {
+            featuresTips: userid === 'uid-0',
+          },
+          forcesave: false,
+          goback: user.goback != null ? user.goback : '',
+          submitForm,
+        },
+        embedded: {
+          embedUrl: directUrl,
+          saveUrl: directUrl,
+          shareUrl: directUrl,
+          toolbarDocked: 'top',
+        },
+        fileChoiceUrl,
+        lang,
+        mode: mode !== 'view' ? 'edit' : 'view',
+        plugins: pluginsConfig,
+        templates: user.templates ? templates : null,
+        user: {
+          group: userGroup ?? '',
+          id: userid !== 'uid-0' ? userid : '',
+          image: user.avatar ? `${req.DocManager.getServerUrl()}/images/${user.id}.png` : '',
+          name: name ?? '',
+          roles: userRoles,
+        },
+      },
+      height: '100%',
+      token: '',
+      type,
+      width: '100%',
+    };
+
+    // editor page data
     const argss = {
       appName,
       apiUrl: siteUrl + configServer.get('apiUrl'),
+      config: editorConfig,
       file: {
         name: fileName,
-        ext: fileUtility.getFileExtension(fileName, true),
-        uri: url,
         directUrl: !userDirectUrl ? null : directUrl,
-        uriUser: directUrl,
-        created: new Date().toDateString(),
-        favorite: user.favorite != null ? user.favorite : 'null',
       },
       editor: {
         type,
         documentType: fileType,
-        key,
-        token: '',
-        callbackUrl: req.DocManager.getCallback(fileName),
-        createUrl: userid !== 'uid-0' ? createUrl : null,
-        templates: user.templates ? templates : null,
-        isEdit: canEdit && (mode === 'edit' || mode === 'view' || mode === 'filter' || mode === 'blockcontent'),
-        review: canEdit && (mode === 'edit' || mode === 'review'),
-        chat: userid !== 'uid-0',
-        coEditing: mode === 'view' && userid === 'uid-0' ? { mode: 'strict', change: false } : null,
-        comment: mode !== 'view' && mode !== 'fillForms' && mode !== 'embedded' && mode !== 'blockcontent',
-        fillForms: mode !== 'view' && mode !== 'comment' && mode !== 'blockcontent',
-        modifyFilter: mode !== 'filter',
-        modifyContentControl: mode !== 'blockcontent',
-        copy: !user.deniedPermissions.includes('copy'),
-        download: !user.deniedPermissions.includes('download'),
-        print: !user.deniedPermissions.includes('print'),
-        mode: mode !== 'view' ? 'edit' : 'view',
-        canBackToFolder: type !== 'embedded',
-        curUserHostAddress: req.DocManager.curUserHostAddress(),
-        lang,
         userid: userid !== 'uid-0' ? userid : null,
-        userImage: user.avatar ? `${req.DocManager.getServerUrl()}/images/${user.id}.png` : null,
-        name,
-        userGroup,
-        userRoles,
-        reviewGroups: JSON.stringify(reviewGroups),
-        commentGroups: JSON.stringify(commentGroups),
-        userInfoGroups: JSON.stringify(userInfoGroups),
-        fileChoiceUrl,
-        submitForm,
-        plugins: JSON.stringify(pluginsConfig),
-        actionData,
-        fileKey: userid !== 'uid-0'
-          ? JSON.stringify({ fileName, userAddress: req.DocManager.curUserHostAddress() }) : null,
-        instanceId: userid !== 'uid-0' ? req.DocManager.getInstanceId() : null,
-        protect: !user.deniedPermissions.includes('protect'),
-        goback: user.goback != null ? user.goback : '',
-        close: user.close,
-        featuresTips: userid === 'uid-0',
       },
       dataInsertImage: {
         fileType: 'svg',
@@ -1490,37 +1529,12 @@ app.get('/editor', (req, res) => { // define a handler for editing document
     };
 
     if (cfgSignatureEnable) {
-      app.render('config', argss, (err, html) => { // render a config template with the parameters specified
-        if (err) {
-          console.log(err);
-        } else {
-          // sign token with given data using signature secret
-          argss.editor.token = jwt.sign(
-            JSON.parse(`{${html}}`),
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-          argss.dataInsertImage.token = jwt.sign(
-            argss.dataInsertImage,
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-          argss.dataDocument.token = jwt.sign(
-            argss.dataDocument,
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-          argss.dataSpreadsheet.token = jwt.sign(
-            argss.dataSpreadsheet,
-            cfgSignatureSecret,
-            { expiresIn: cfgSignatureSecretExpiresIn },
-          );
-        }
-        res.render('editor', argss); // render the editor template with the parameters specified
+      // sign token with given data using signature secret
+      ['config', 'dataInsertImage', 'dataDocument', 'dataSpreadsheet'].forEach((data) => {
+        argss[data].token = jwt.sign(argss[data], cfgSignatureSecret, { expiresIn: cfgSignatureSecretExpiresIn });
       });
-    } else {
-      res.render('editor', argss);
     }
+    res.render('editor', argss); // render the editor template with the parameters specified
   } catch (ex) {
     console.log(ex);
     res.status(500);
