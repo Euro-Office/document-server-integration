@@ -17,14 +17,38 @@
  * Modified by Euro-Office contributors
  */
 
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const wopiValidator = require('@mercadoeletronico/wopi-proof-validator');
 const DocManager = require('../docManager');
 const reqConsts = require('./request');
 const utils = require('./utils');
 
+// Access tokens are only read back by this process, so they are signed with a key of its own.
+// They end when the example restarts.
+const accessTokenKey = crypto.randomBytes(32);
+
+// a signed access token for one file in one user folder, valid until ttl (ms since epoch)
+exports.getAccessToken = (fileName, folder, userid, ttl) => jwt.sign({
+  fileName, folder, userid, exp: Math.floor(ttl / 1000),
+}, accessTokenKey);
+
 exports.isValidToken = async (req, res, next) => {
   try {
     req.DocManager = new DocManager(req, res);
+    // the file id is "name@folder", split the same way the files controller splits it
+    const [fileName, folder] = String(req.params.id).split('@');
+    try {
+      req.wopiAccess = jwt.verify(req.query.access_token, accessTokenKey, { algorithms: ['HS256'] });
+    } catch (err) {
+      req.wopiAccess = null;
+    }
+    if (!req.wopiAccess || req.wopiAccess.fileName !== fileName
+      || req.wopiAccess.folder !== req.DocManager.curUserHostAddress(folder)) {
+      res.status(401).send('Invalid access token');
+      return;
+    }
+
     const proofKey = await utils.getProofKey();
     if (!proofKey) {
       next();

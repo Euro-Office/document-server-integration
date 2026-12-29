@@ -31,16 +31,12 @@ const siteUrl = configServer.get('siteUrl'); // the path to the editors installa
 const appName = configServer.get('appName');
 
 const getCustomWopiParams = function getCustomWopiParams(query) {
-  let tokenParams = '';
   let actionParams = '';
-
-  const { userid } = query; // user id
-  tokenParams += (userid ? `&userid=${userid}` : '');
 
   const { lang } = query; // language
   actionParams += (lang ? `&ui=${lang}` : '');
 
-  return { tokenParams, actionParams };
+  return { actionParams };
 };
 
 exports.registerRoutes = function registerRoutes(app) {
@@ -145,17 +141,15 @@ exports.registerRoutes = function registerRoutes(app) {
         fileName = req.DocManager.requestEditnew(req, req.DocManager.getCorrectName(fileName), user);
       }
 
+      const userAddress = req.DocManager.curUserHostAddress();
+      const tokenTtl = Date.now() + 1000 * 60 * 60 * 10;
+
       // render wopiAction template with the parameters specified
       res.render('wopiAction', {
         appName,
-        actionUrl: utils.getActionUrl(
-          req.DocManager.getServerUrl(true),
-          req.DocManager.curUserHostAddress(),
-          action,
-          fileName,
-        ),
-        token: 'test',
-        tokenTtl: Date.now() + 1000 * 60 * 60 * 10,
+        actionUrl: utils.getActionUrl(req.DocManager.getServerUrl(true), userAddress, action, fileName),
+        token: tokenValidator.getAccessToken(fileName, userAddress, user.id, tokenTtl),
+        tokenTtl,
         params: getCustomWopiParams(req.query),
         favIconUrl: action.favIconUrl,
       });

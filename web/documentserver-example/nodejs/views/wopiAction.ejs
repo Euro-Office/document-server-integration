@@ -21,6 +21,7 @@
     * See the License for the specific language governing permissions and
     * limitations under the License.
     *
+    * Modified by Euro-Office contributors
     -->
     <title><%= appName %> Document editors</title>
     <link href="<%= favIconUrl %>" rel="shortcut icon" type="image/x-icon" />
@@ -51,7 +52,7 @@
 <body>
 
     <form id="office_form" name="office_form" target="office_frame" action="<%= actionUrl %><%= params.actionParams %>" method="post">
-        <input name="access_token" value="<%= token %><%= params.tokenParams %>" type="hidden" />
+        <input name="access_token" value="<%= token %>" type="hidden" />
         <input name="access_token_ttl" value="<%= tokenTtl %>" type="hidden" />
     </form>
 

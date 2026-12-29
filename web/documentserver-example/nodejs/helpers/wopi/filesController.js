@@ -259,9 +259,7 @@ const checkFileInfo = function checkFileInfo(wopi, req, res, userHost) {
   const version = req.DocManager.getKey(wopi.id, userAddress);
 
   const storagePath = req.DocManager.storagePath(wopi.id, userAddress);
-  // add wopi query
-  const query = new URLSearchParams(wopi.accessToken);
-  const user = users.getUser(query.get('userid'));
+  const user = users.getUser(req.wopiAccess.userid);
 
   // create the file information object
   const fileInfo = {

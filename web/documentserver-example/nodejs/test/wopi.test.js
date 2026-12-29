@@ -52,7 +52,7 @@ after(() => {
   example.close();
   mockDs.close();
   otherHost.close();
-  fs.rmSync(storage, { recursive: true, force: true });
+  fs.rmSync(storage, { recursive: true, force: true, maxRetries: 5 });
 });
 
 test('discovery is read from the configured address, not from forwarded headers', async () => {
@@ -84,4 +84,44 @@ test('opening an existing file keeps its name', async () => {
   const html = await (await fetch(`${base}/wopi-action/new.docx?action=edit`)).text();
   assert.equal(wopiSrcFile(html), 'new.docx');
   assert.equal(files().length, 1);
+});
+
+test('wopi file routes need the access token issued for that file and folder', async () => {
+  const html = await (await fetch(`${base}/wopi-action/new.docx?action=edit&userid=uid-2`)).text();
+  const src = html.match(/<form id="office_form"[^>]*action="([^"]*)"/)[1].replace(/&amp;/g, '&');
+  const fileUrl = new URL(new URL(src).searchParams.get('WOPISrc')).pathname.replace(/^.*\/wopi\//, `${base}/wopi/`);
+  const token = html.match(/name="access_token" value="([^"]*)"/)[1];
+  const otherFolder = fileUrl.replace(/@[^/]*$/, '@other');
+  const wopi = (url, accessToken, init = {}) => fetch(
+    accessToken === undefined ? url : `${url}?access_token=${encodeURIComponent(accessToken)}`,
+    init,
+  );
+  const post = (override, extra = {}) => ({ method: 'POST', headers: { 'X-WOPI-Override': override, ...extra } });
+
+  const routes = [
+    [fileUrl],
+    [`${fileUrl}/contents`],
+    [fileUrl, post('LOCK', { 'X-WOPI-Lock': 'L' })],
+    [fileUrl, post('GET_LOCK')],
+    [fileUrl, post('PUT_RELATIVE', { 'X-WOPI-SuggestedTarget': '.docx' })],
+    [`${fileUrl}/contents`, { method: 'POST', headers: { 'X-WOPI-Lock': 'L' }, body: 'x' }],
+  ];
+  // eslint-disable-next-line no-restricted-syntax
+  for (const [url, init] of routes) {
+    /* eslint-disable no-await-in-loop */
+    assert.equal((await wopi(url, undefined, init)).status, 401, url);
+    assert.equal((await wopi(url, 'test', init)).status, 401, url);
+    assert.equal((await wopi(url.replace('new.docx', 'other.docx'), token, init)).status, 401, url);
+    assert.equal((await wopi(url.replace(fileUrl, otherFolder), token, init)).status, 401, url);
+    /* eslint-enable no-await-in-loop */
+  }
+
+  const info = await (await wopi(fileUrl, token)).json();
+  assert.equal(info.BaseFileName, 'new.docx');
+  assert.equal(info.UserId, 'uid-2');
+  assert.equal((await wopi(fileUrl, token, post('LOCK', { 'X-WOPI-Lock': 'L' }))).status, 200);
+  const save = { method: 'POST', headers: { 'X-WOPI-Lock': 'L' }, body: 'saved' };
+  assert.equal((await wopi(`${fileUrl}/contents`, token, save)).status, 200);
+  assert.equal(await (await wopi(`${fileUrl}/contents`, token)).text(), 'saved');
+  assert.equal((await wopi(fileUrl, token, post('PUT_RELATIVE', { 'X-WOPI-SuggestedTarget': '.docx' }))).status, 200);
 });
